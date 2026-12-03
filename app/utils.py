@@ -281,6 +281,38 @@ def motor_html(lecturas: dict | None, estimadas: dict | None, medidas: dict | No
 
 
 # --------------------------------------------------------------------------
+# Ciclos de trabajo sintéticos (para el simulador y el mapa de operación segura)
+# --------------------------------------------------------------------------
+@st.cache_resource(show_spinner=False)
+def vecinos_electricos():
+    """Modelo de vecinos más cercanos: para un punto (velocidad, par) devuelve las
+    tensiones y corrientes típicas MEDIDAS en ese punto (mediana de 50 vecinos)."""
+    from sklearn.neighbors import NearestNeighbors
+    smp = load_features().sample(80_000, random_state=0)
+    Z = np.c_[smp["motor_speed"] / 6000, smp["torque"] / 250]
+    return NearestNeighbors(n_neighbors=50).fit(Z), smp[["u_d", "u_q", "i_d", "i_q"]].reset_index(drop=True)
+
+
+def electrica_tipica(vel: float, par: float) -> pd.Series:
+    nn, elec = vecinos_electricos()
+    _, idx = nn.kneighbors([[vel / 6000, par / 250]])
+    return elec.iloc[idx[0]].median()
+
+
+def ciclo_trabajo(tramos: list[tuple[float, float, float]], cool: float, amb: float) -> pd.DataFrame:
+    """Secuencia a 2 Hz a partir de tramos (minutos, velocidad, par), con el
+    refrigerante y el ambiente constantes. Lista para enviar a /predict_profile."""
+    partes = []
+    for minutos, vel, par in tramos:
+        n = int(minutos * 60 * C.SAMPLE_RATE_HZ)
+        e = electrica_tipica(vel, par)
+        partes.append(pd.DataFrame({"u_d": e["u_d"], "u_q": e["u_q"], "i_d": e["i_d"], "i_q": e["i_q"],
+                                    "motor_speed": vel, "torque": par, "coolant": cool, "ambient": amb},
+                                   index=range(n)))
+    return pd.concat(partes, ignore_index=True)
+
+
+# --------------------------------------------------------------------------
 # Cliente de la API de BentoML
 # --------------------------------------------------------------------------
 DEFAULT_API = "http://localhost:3000"

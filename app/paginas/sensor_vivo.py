@@ -6,9 +6,9 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from sklearn.neighbors import NearestNeighbors
 
 import utils as U
+import visuales as V
 from utils import C, F
 
 U.page_header("Despliegue con BentoML", "Sensor virtual en vivo",
@@ -50,13 +50,6 @@ def plot_temps(t, preds: dict, real: pd.DataFrame | None = None, title="", heigh
 with tab_sim:
     df = U.load_features()
 
-    @st.cache_resource
-    def vecinos():
-        """Para un punto (velocidad, par) devuelve tensiones y corrientes típicas medidas en ese punto."""
-        smp = df.sample(80_000, random_state=0)
-        Z = np.c_[smp["motor_speed"] / 6000, smp["torque"] / 250]
-        return NearestNeighbors(n_neighbors=50).fit(Z), smp[["u_d", "u_q", "i_d", "i_q"]].reset_index(drop=True)
-
     st.markdown("Define un ciclo de trabajo: el motor parte en reposo, trabaja en un punto de operación y vuelve "
                 "a reposo. Las tensiones y corrientes se rellenan con los valores **típicos medidos** en ese punto "
                 "(50 vecinos más cercanos del dataset).")
@@ -72,17 +65,10 @@ with tab_sim:
         limite = a.number_input("Límite de los imanes (°C) para la alarma", 40, 150, 80)
         ok = st.form_submit_button("Consultar a la API", type="primary")
     if ok:
-        nn, elec = vecinos()
-        _, idx = nn.kneighbors([[vel / 6000, par / 250]])
-        e_on = elec.iloc[idx[0]].median()
-        _, idx0 = nn.kneighbors([[0, 0]])
-        e_off = elec.iloc[idx0[0]].median()
+        e_on = U.electrica_tipica(vel, par)
+        e_off = U.electrica_tipica(0, 0)
         n_pre, n_on, n_post = (int(x * 60 * C.SAMPLE_RATE_HZ) for x in (t_pre, t_on, t_post))
-        def bloque(n, v, p, e):
-            return pd.DataFrame({"u_d": e["u_d"], "u_q": e["u_q"], "i_d": e["i_d"], "i_q": e["i_q"],
-                                 "motor_speed": v, "torque": p, "coolant": cool, "ambient": amb}, index=range(n))
-        seq = pd.concat([bloque(n_pre, 0, 0, e_off), bloque(n_on, vel, par, e_on), bloque(n_post, 0, 0, e_off)],
-                        ignore_index=True)
+        seq = U.ciclo_trabajo([(t_pre, 0, 0), (t_on, vel, par), (t_post, 0, 0)], cool, amb)
         with st.spinner(f"Enviando {len(seq):,} muestras a la API…"):
             out, err = U.api_post("predict_profile", {"muestras": U.to_records(seq)}, timeout=120)
         if err:
@@ -167,16 +153,25 @@ with tab_rt:
     pausa = d.slider("Pausa entre envíos (s)", 0.0, 1.0, 0.25, 0.05,
                      help="Más pausa = la reproducción va más lenta y se ve mejor el motor girar.")
     lim_rt = a.number_input("Límite de alarma de los imanes (°C)", 40, 150, 80, key="lim_rt")
-    ver_graf = b.checkbox("Mostrar también la gráfica de temperaturas", True)
+    vistas = st.multiselect("Vistas", ["Motor", "Coche", "Cuadro de mandos", "Gráfica de temperaturas"],
+                            default=["Motor", "Coche", "Cuadro de mandos", "Gráfica de temperaturas"])
+    ver_graf = "Gráfica de temperaturas" in vistas
     iniciar = st.button("Iniciar simulación", type="primary")
 
     motor_ph = st.empty()
+    coche_ph = st.empty()
+    cuadro_ph = st.empty()
     k1, k2, k3, k4 = st.columns(4)
     m_t, m_err, m_lat, m_env = k1.empty(), k2.empty(), k3.empty(), k4.empty()
     graf = st.empty()
     barra = st.empty()
     if not iniciar:  # motor en reposo, sin datos todavía
-        motor_ph.markdown(U.motor_html(None, None, None, transmitiendo=False, limite=lim_rt), unsafe_allow_html=True)
+        if "Motor" in vistas:
+            motor_ph.markdown(U.motor_html(None, None, None, transmitiendo=False, limite=lim_rt), unsafe_allow_html=True)
+        if "Coche" in vistas:
+            coche_ph.markdown(V.coche_html({}, {}, limite=lim_rt), unsafe_allow_html=True)
+        if "Cuadro de mandos" in vistas:
+            cuadro_ph.markdown(V.cuadro_html({}, {}, limite=lim_rt), unsafe_allow_html=True)
     else:
         ses = U.load_session_raw(pid)
         if ses.empty:
@@ -189,6 +184,7 @@ with tab_rt:
         acum = {t: [] for t in C.TARGETS}
         lat = []
         angulo, t_prev, vel_prev = 0.0, time.perf_counter(), 0.0
+        ang_rueda, d_carretera = 0.0, 0.0
         for i in range(0, len(ses), paso):
             blk = ses.iloc[i:i + paso]
             t0 = time.perf_counter()
@@ -205,11 +201,23 @@ with tab_rt:
             med = {tg: float(ultima[tg]) for tg in C.TARGETS}
             # ángulo acumulado del rotor, para que el giro continúe sin saltos entre redibujos
             ahora = time.perf_counter()
-            angulo += 360 * min(2.0, max(0.0, vel_prev) / 6000 * 2.0) * (ahora - t_prev)
+            dt = ahora - t_prev
+            angulo += 360 * min(2.0, max(0.0, vel_prev) / 6000 * 2.0) * dt
+            kmh_prev = max(0.0, vel_prev) * V.KMH_POR_RPM
+            ang_rueda += 360 * min(3.0, kmh_prev / 150 * 3.0) * dt
+            if kmh_prev > 1:
+                d_carretera += 140 / max(0.15, 2.4 - kmh_prev / 150 * 2.2) * dt
             t_prev, vel_prev = ahora, float(ultima["motor_speed"])
             alarma = est["pm"] >= lim_rt
-            motor_ph.markdown(U.motor_html(ultima.to_dict(), est, med, angulo=angulo, alarma=alarma, limite=lim_rt),
-                              unsafe_allow_html=True)
+            lect = ultima.to_dict()
+            if "Motor" in vistas:
+                motor_ph.markdown(U.motor_html(lect, est, med, angulo=angulo, alarma=alarma, limite=lim_rt),
+                                  unsafe_allow_html=True)
+            if "Coche" in vistas:
+                coche_ph.markdown(V.coche_html(lect, est, angulo_rueda=ang_rueda, d0=d_carretera, alarma=alarma,
+                                               limite=lim_rt), unsafe_allow_html=True)
+            if "Cuadro de mandos" in vistas:
+                cuadro_ph.markdown(V.cuadro_html(lect, est, alarma=alarma, limite=lim_rt), unsafe_allow_html=True)
             m_t.metric("Tiempo de ensayo", f"{t[-1]:.1f} min")
             m_err.metric("Error de los imanes", f"{est['pm'] - med['pm']:+.1f} K")
             m_lat.metric("Latencia por envío", f"{np.mean(lat):.0f} ms")
@@ -229,7 +237,9 @@ with tab_rt:
             st.success(f"Simulación terminada · MSE medio {met.loc['Media', 'MSE (K²)']:.2f} K² · "
                        f"{len(lat)} llamadas a la API · latencia media {np.mean(lat):.0f} ms")
     st.caption("Cada zona del motor se pinta con un único color según su temperatura estimada (el modelo da 4 "
-               "valores, no un mapa térmico). La velocidad de giro del dibujo es proporcional a la del motor real.")
+               "valores, no un mapa térmico). La velocidad de giro del dibujo es proporcional a la del motor real. "
+               "La velocidad del coche en km/h es ilustrativa: el dataset no da la relación de transmisión, así que se "
+               "supone que 6000 rpm equivalen a 150 km/h. La potencia sí es real: par × velocidad angular.")
 
 # --------------------------------------------------------------------------
 # 4) Documentación

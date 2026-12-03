@@ -6,7 +6,10 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
+import time
+
 import utils as U
+import visuales as V
 from utils import C
 
 U.page_header("Análisis exploratorio", "Exploración de los datos",
@@ -15,8 +18,53 @@ U.page_header("Análisis exploratorio", "Exploración de los datos",
 df = U.load_features()
 raw_cols = C.INPUTS + C.TARGETS
 
-tab_ses, tab_dist, tab_corr, tab_op, tab_cal = st.tabs(
-    ["Sesiones en el tiempo", "Distribuciones", "Correlaciones", "Puntos de operación", "Calidad y estadística"])
+tab_banco, tab_ses, tab_dist, tab_corr, tab_op, tab_cal = st.tabs(
+    ["Banco de pruebas", "Sesiones en el tiempo", "Distribuciones", "Correlaciones", "Puntos de operación",
+     "Calidad y estadística"])
+
+# --------------------------------------------------------------------------
+with tab_banco:
+    st.markdown("**De dónde salen los datos.** El motor estudiado está unido por un eje a un motor de carga de "
+                "210 kW, que impone la velocidad, mientras un inversor controla el par. Los sensores registran "
+                "las 13 columnas del dataset dos veces por segundo. Elige una sesión y un instante, o reprodúcela.")
+    sesiones_b = sorted(df[C.SESSION].unique())
+    c1, c2, c3 = st.columns([1, 2, 1])
+    pid_b = c1.selectbox("Sesión", sesiones_b, index=sesiones_b.index(20) if 20 in sesiones_b else 0, key="banco_ses")
+    sb = df[df[C.SESSION] == pid_b].reset_index(drop=True)
+    tmin = U.session_minutes(len(sb))
+    minuto = c2.slider("Instante (minuto de la sesión)", 0.0, float(tmin[-1]), float(min(30.0, tmin[-1])), 0.5,
+                       key="banco_min")
+    velocidad_rep = c3.select_slider("Velocidad de reproducción", ["×60", "×120", "×300"], "×120",
+                                     help="×120 = cada segundo de pantalla son 2 minutos de ensayo.")
+    reproducir = c3.button("▶ Reproducir desde este instante", width="stretch")
+    banco_ph = st.empty()
+    k = int(np.searchsorted(tmin, minuto))
+    k = min(k, len(sb) - 1)
+    medidas = {t: float(sb[t].iloc[k]) for t in C.TARGETS}
+    banco_ph.markdown(V.banco_html(sb.iloc[k].to_dict(), medidas, angulo=0, minuto=float(tmin[k])),
+                      unsafe_allow_html=True)
+    if reproducir:
+        factor = int(velocidad_rep[1:])
+        paso_muestras = max(1, int(factor * 0.25 * C.SAMPLE_RATE_HZ / C.DOWNSAMPLE))  # cada 0,25 s de pantalla
+        angulo, t_prev, vel_prev = 0.0, time.perf_counter(), float(sb["motor_speed"].iloc[k])
+        for j in range(k, len(sb), paso_muestras):
+            ahora = time.perf_counter()
+            angulo += 360 * min(2.0, max(0.0, vel_prev) / 6000 * 2.0) * (ahora - t_prev)
+            t_prev, vel_prev = ahora, float(sb["motor_speed"].iloc[j])
+            banco_ph.markdown(V.banco_html(sb.iloc[j].to_dict(), {t: float(sb[t].iloc[j]) for t in C.TARGETS},
+                                           angulo=angulo, minuto=float(tmin[j])), unsafe_allow_html=True)
+            time.sleep(0.25)
+    fig = go.Figure()
+    for v in C.TARGETS:
+        fig.add_trace(go.Scatter(x=tmin, y=sb[v], name=U.label(v), line=dict(color=U.COLORES_T[v], width=2)))
+    fig.add_trace(go.Scatter(x=tmin, y=sb["motor_speed"] / 60, name="velocidad / 60", line=dict(color=U.BLUE, width=1),
+                             opacity=0.6))
+    fig.add_vline(x=float(tmin[k]), line_color=U.INK, line_dash="dot")
+    fig.update_layout(height=300, title=f"Sesión {pid_b} completa (línea punteada: instante mostrado)",
+                      xaxis_title="minutos", yaxis_title="°C")
+    st.plotly_chart(fig, width="stretch")
+    U.nota("En el banco <b>sí</b> hay sensores de temperatura dentro del motor (en el rotor, con instrumentación especial sin contacto). "
+           "Gracias a ellos existe este dataset. En un coche de serie no los hay: eso es lo que sustituye el sensor virtual.")
 
 # --------------------------------------------------------------------------
 with tab_ses:

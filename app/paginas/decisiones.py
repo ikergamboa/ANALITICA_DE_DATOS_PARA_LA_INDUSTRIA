@@ -109,3 +109,87 @@ with c2:
            f"con un {mejor['falsas alarmas (% del tiempo)']:.1f} % del tiempo en falsa alarma. "
            "Sin sensor, el fabricante tendría que asumir el peor caso y reservar un margen mucho mayor o "
            "sobredimensionar el motor.")
+
+# --------------------------------------------------------------------------
+# Mapa de operación segura
+# --------------------------------------------------------------------------
+st.divider()
+st.subheader("Mapa de operación segura")
+st.markdown(
+    "La pregunta que el sensor virtual permite contestar a un ingeniero: **¿cuánto tiempo puede trabajar el motor "
+    "en cada punto (velocidad, par) antes de que la zona elegida llegue al umbral de alarma?** Para cada celda se "
+    "construye un ciclo (reposo y después el punto fijo, con tensiones y corrientes típicas medidas) y se envía a la "
+    f"API. El umbral es el de arriba: **{L} °C − {margen:.1f} K** en {U.label(tg).split(" (")[0].lower()}.")
+m1, m2, m3, m4 = st.columns(4)
+cool_m = m1.slider("Refrigerante (°C)", 10, 90, 40, 5, key="mapa_cool")
+amb_m = m2.slider("Ambiente (°C)", 5, 35, 23, key="mapa_amb")
+hor_m = m3.slider("Horizonte (min)", 30, 180, 90, 15, key="mapa_hor",
+                  help="Más horizonte = secuencias más largas y más tiempo de cálculo.")
+resol = m4.select_slider("Resolución de la rejilla", ["5×5", "6×6", "8×8"], "6×6", key="mapa_res")
+n_r = int(resol[0])
+VELS = np.linspace(1000, 6000, n_r).round(-2)
+PARES = np.linspace(20, 230, n_r).round()
+P_MAX_KW = 52.0       # potencia de pico del motor (envolvente física)
+DIST_MAX = 0.06       # distancia media a los 50 vecinos (escala normalizada) por encima de la cual no hay datos
+
+clave = (tg, L, margen, cool_m, amb_m, hor_m, n_r)
+if st.button("Calcular el mapa con la API", type="primary"):
+    nn, _ = U.vecinos_electricos()
+    umbral = L - margen
+    Z = np.full((n_r, n_r), np.nan)
+    estado = np.full((n_r, n_r), "", dtype=object)
+    barra = st.progress(0.0, text="Consultando a la API…")
+    total = n_r * n_r
+    for i, par in enumerate(PARES):
+        for j, vel in enumerate(VELS):
+            barra.progress((i * n_r + j + 1) / total, text=f"{vel:.0f} rpm · {par:.0f} N·m")
+            if par * vel * 2 * np.pi / 60 / 1000 > P_MAX_KW:
+                estado[i, j] = "> 52 kW"
+                continue
+            d, _ = nn.kneighbors([[vel / 6000, par / 250]])
+            if d.mean() > DIST_MAX:
+                estado[i, j] = "sin datos"
+                continue
+            seq = U.ciclo_trabajo([(10, 0, 0), (hor_m, vel, par)], cool_m, amb_m)
+            out, err = U.api_post("predict_profile", {"muestras": U.to_records(seq)}, timeout=120)
+            if err:
+                barra.empty()
+                st.error(err)
+                st.stop()
+            y = np.asarray(out[tg])[10 * 60 * C.SAMPLE_RATE_HZ:]
+            cruza = np.flatnonzero(y >= umbral)
+            if len(cruza):
+                Z[i, j] = cruza[0] / C.SAMPLE_RATE_HZ / 60
+                estado[i, j] = f"{Z[i, j]:.0f} min"
+            else:
+                Z[i, j] = hor_m
+                estado[i, j] = f"> {hor_m} min"
+    barra.empty()
+    st.session_state["mapa"] = {"clave": clave, "Z": Z, "estado": estado, "vels": VELS, "pares": PARES}
+
+mapa = st.session_state.get("mapa")
+if mapa is None:
+    st.info("Pulsa el botón: con la rejilla 6×6 y 90 min son unas 25 consultas (pocos segundos).")
+else:
+    if mapa["clave"] != clave:
+        st.caption("⚠ El mapa mostrado se calculó con otros parámetros. Vuelve a pulsar el botón para actualizarlo.")
+    Z, estado = mapa["Z"], mapa["estado"]
+    hor_c = mapa["clave"][5]
+    fig = go.Figure(go.Heatmap(
+        z=Z, x=[f"{v:.0f}" for v in mapa["vels"]], y=[f"{p:.0f}" for p in mapa["pares"]],
+        text=estado, texttemplate="%{text}", textfont=dict(size=12),
+        colorscale=[[0, U.RED], [0.35, "#E8904F"], [0.7, "#F2D27A"], [1, "#4CAF7A"]], zmin=0, zmax=hor_c,
+        colorbar=dict(title="min hasta<br>la alarma"), xgap=3, ygap=3,
+        hovertemplate="%{x} rpm · %{y} N·m<br>%{text}<extra></extra>"))
+    fig.update_layout(height=520, xaxis_title="velocidad (rpm)", yaxis_title="par (N·m)",
+                      title=f"Minutos hasta {L} °C − {margen:.1f} K en {U.label(tg).split(" (")[0].lower()} "
+                            f"(refrigerante {mapa['clave'][3]} °C, ambiente {mapa['clave'][4]} °C)",
+                      plot_bgcolor="#E3DDD1")
+    st.plotly_chart(fig, width="stretch")
+    seguras = np.sum(Z >= hor_c)
+    validas = np.sum(~np.isnan(Z))
+    U.nota(f"<b>Lectura:</b> verde = el motor aguanta todo el horizonte en ese punto; rojo = la alarma salta pronto. "
+           f"{seguras} de {validas} puntos con datos son seguros durante {hor_c} min. Las celdas vacías están fuera de "
+           f"la potencia de pico ({P_MAX_KW:.0f} kW) o lejos de los puntos ensayados: allí el modelo extrapolaría y "
+           "no se le pregunta. Es una herramienta de diseño: dice qué ciclos de trabajo admite el motor sin "
+           "sobredimensionarlo, y cómo cambia el margen si mejora la refrigeración.")
