@@ -1,0 +1,290 @@
+{
+  "tabla_modelos": {
+    "Regresión lineal": {
+      "MSE val (K²)": 23.547819986004427,
+      "MSE (K²)": 6.035777430106174,
+      "RMSE (K)": 2.4567819256307986,
+      "MAE (K)": 1.8574749117553582,
+      "Error máx. (K)": 16.373924255371094,
+      "R²": 0.9846762481023142,
+      "Parámetros": 264.0,
+      "Entrenamiento (s)": 0.7900419670002066,
+      "Predicción (µs/muestra)": 0.3320445014723579,
+      "MSE pm": 8.44368184929473,
+      "MSE stator_yoke": 2.3958901664247367,
+      "MSE stator_tooth": 3.9941378002867816,
+      "MSE stator_winding": 9.309399904418449
+    },
+    "Ridge": {
+      "MSE val (K²)": 22.062264628972052,
+      "MSE (K²)": 6.0952326892349475,
+      "RMSE (K)": 2.4688525045524585,
+      "MAE (K)": 1.8629481311792602,
+      "Error máx. (K)": 16.667098999023438,
+      "R²": 0.9844796842697683,
+      "Parámetros": 264.0,
+      "Entrenamiento (s)": 0.31581003199994484,
+      "Predicción (µs/muestra)": 0.4209069912955248,
+      "MSE pm": 8.558867128730553,
+      "MSE stator_yoke": 2.470841521391433,
+      "MSE stator_tooth": 4.073440808734621,
+      "MSE stator_winding": 9.277781298083184
+    },
+    "PCA + Ridge": {
+      "MSE val (K²)": 44.00250807553188,
+      "MSE (K²)": 28.788258330778792,
+      "RMSE (K)": 5.365469069035697,
+      "MAE (K)": 3.797396597773006,
+      "Error máx. (K)": 37.84716033935547,
+      "R²": 0.9444253844744799,
+      "Parámetros": 1039.0,
+      "Entrenamiento (s)": 0.37037833999988834,
+      "Predicción (µs/muestra)": 0.3513413031161102,
+      "MSE pm": 11.612133744303176,
+      "MSE stator_yoke": 11.779425104456257,
+      "MSE stator_tooth": 27.683028941435243,
+      "MSE stator_winding": 64.0784455329205
+    },
+    "Random Forest": {
+      "MSE val (K²)": 20.144013066209425,
+      "MSE (K²)": 13.896211167792572,
+      "RMSE (K)": 3.7277622198569174,
+      "MAE (K)": 2.735713772623651,
+      "Error máx. (K)": 21.694283491649443,
+      "R²": 0.9685448162104425,
+      "Parámetros": 92316.0,
+      "Entrenamiento (s)": 17.378641545999926,
+      "Predicción (µs/muestra)": 1.5941773173969942,
+      "MSE pm": 11.71846567456891,
+      "MSE stator_yoke": 8.841197332628807,
+      "MSE stator_tooth": 10.245873545409744,
+      "MSE stator_winding": 24.77930811856283
+    },
+    "LightGBM": {
+      "MSE val (K²)": 8.941713207211485,
+      "MSE (K²)": 6.618407276939388,
+      "RMSE (K)": 2.572626532736415,
+      "MAE (K)": 1.75967897369694,
+      "Error máx. (K)": 20.026611859890636,
+      "R²": 0.9845998612894986,
+      "Parámetros": 73200.0,
+      "Entrenamiento (s)": 11.396017782999934,
+      "Predicción (µs/muestra)": 15.110257057012062,
+      "MSE pm": 6.406462010898112,
+      "MSE stator_yoke": 3.630829570613134,
+      "MSE stator_tooth": 5.286774457801872,
+      "MSE stator_winding": 11.149563068444435
+    },
+    "Red neuronal (MLP)": {
+      "MSE val (K²)": 6.4286714387090225,
+      "MSE (K²)": 3.76435606367132,
+      "RMSE (K)": 1.9401948519855732,
+      "MAE (K)": 1.3813641623008563,
+      "Error máx. (K)": 14.70074462890625,
+      "R²": 0.9906221451328441,
+      "Parámetros": 2708.0,
+      "Entrenamiento (s)": 13.776740645000018,
+      "Predicción (µs/muestra)": 0.5420073856171832,
+      "MSE pm": 4.67128980058767,
+      "MSE stator_yoke": 2.006156296873955,
+      "MSE stator_tooth": 2.7376556453215195,
+      "MSE stator_winding": 5.642322511902138
+    }
+  },
+  "finalistas": {
+    "MLP inicial": {
+      "Variables": 65.0,
+      "MSE val (K²)": 6.4286714387090225,
+      "Error máx. val (K)": 15.777091979980469,
+      "Parámetros": 2708.0
+    },
+    "MLP optimizada": {
+      "Variables": 65.0,
+      "MSE val (K²)": 6.374214356544412,
+      "Error máx. val (K)": 16.470539093017578,
+      "Parámetros": 3764.0
+    },
+    "MLP optimizada · top 35": {
+      "Variables": 35.0,
+      "MSE val (K²)": 5.26454996232328,
+      "Error máx. val (K)": 17.519874572753906,
+      "Parámetros": 2804.0
+    },
+    "MLP optimizada · sin par": {
+      "Variables": 60.0,
+      "MSE val (K²)": 6.690738506998194,
+      "Error máx. val (K)": 19.03520965576172,
+      "Parámetros": 3604.0
+    },
+    "Ensemble 5 MLP": {
+      "Variables": 65.0,
+      "MSE val (K²)": 4.145364141264871,
+      "Error máx. val (K)": 13.481647491455078,
+      "Parámetros": 18820.0
+    }
+  },
+  "reduccion": [
+    {
+      "Método": "Top-k importancia",
+      "Nº variables / componentes": 10.0,
+      "MSE val (K²)": 10.992385753521795,
+      "Error máx. val (K)": 20.067611694335938,
+      "Parámetros": 2004.0,
+      "MSE test (K²)": 5.995755910906267
+    },
+    {
+      "Método": "Top-k importancia",
+      "Nº variables / componentes": 20.0,
+      "MSE val (K²)": 9.098260102668771,
+      "Error máx. val (K)": 24.753677368164062,
+      "Parámetros": 2324.0,
+      "MSE test (K²)": 5.1313722887729645
+    },
+    {
+      "Método": "Top-k importancia",
+      "Nº variables / componentes": 35.0,
+      "MSE val (K²)": 4.901713285976587,
+      "Error máx. val (K)": 17.23166275024414,
+      "Parámetros": 2804.0,
+      "MSE test (K²)": 3.4636982698462124
+    },
+    {
+      "Método": "Top-k importancia",
+      "Nº variables / componentes": 50.0,
+      "MSE val (K²)": 7.995323225823462,
+      "Error máx. val (K)": 15.875465393066406,
+      "Parámetros": 3284.0,
+      "MSE test (K²)": 3.4776541614302516
+    },
+    {
+      "Método": "Top-k importancia",
+      "Nº variables / componentes": 65.0,
+      "MSE val (K²)": 8.352674471034227,
+      "Error máx. val (K)": 16.23300552368164,
+      "Parámetros": 3764.0,
+      "MSE test (K²)": 3.778421041455359
+    },
+    {
+      "Método": "PCA",
+      "Nº variables / componentes": 5.0,
+      "MSE val (K²)": 122.59041507648423,
+      "Error máx. val (K)": 45.95191955566406,
+      "Parámetros": 2169.0,
+      "MSE test (K²)": 106.99564366409288
+    },
+    {
+      "Método": "PCA",
+      "Nº variables / componentes": 10.0,
+      "MSE val (K²)": 33.88913004384355,
+      "Error máx. val (K)": 31.937339782714844,
+      "Parámetros": 2654.0,
+      "MSE test (K²)": 36.38139454052829
+    },
+    {
+      "Método": "PCA",
+      "Nº variables / componentes": 20.0,
+      "MSE val (K²)": 14.271472688978914,
+      "Error máx. val (K)": 27.206043243408203,
+      "Parámetros": 3624.0,
+      "MSE test (K²)": 9.494809595156504
+    },
+    {
+      "Método": "PCA",
+      "Nº variables / componentes": 30.0,
+      "MSE val (K²)": 8.988900268278119,
+      "Error máx. val (K)": 18.764373779296875,
+      "Parámetros": 4594.0,
+      "MSE test (K²)": 6.874449890110932
+    },
+    {
+      "Método": "Sin par (torque)",
+      "Nº variables / componentes": 60.0,
+      "MSE val (K²)": 6.684195538632608,
+      "Error máx. val (K)": 19.878223419189453,
+      "Parámetros": 3604.0,
+      "MSE test (K²)": 4.304003093579459
+    }
+  ],
+  "fuga_datos": {
+    "Filas al azar (KFold)": [
+      13.645135879516602,
+      13.491647720336914,
+      13.919477462768555,
+      14.25468635559082,
+      13.116765975952148
+    ],
+    "Sesiones (GroupKFold)": [
+      36.50041198730469,
+      19.699827194213867,
+      25.32575035095215,
+      14.409782409667969,
+      16.559402465820312
+    ]
+  },
+  "hiperparametros_mlp": {
+    "learning_rate_init": 0.003,
+    "hidden_layer_sizes": [
+      32,
+      32,
+      16
+    ],
+    "alpha": 0.0001
+  },
+  "modelo_final": "Ensemble 5 MLP (final)",
+  "modelo_final_parametros": 18820,
+  "val_profiles": [
+    2,
+    16,
+    56,
+    58,
+    66,
+    70,
+    71
+  ],
+  "metricas_final": {
+    "pm": {
+      "MSE (K²)": 3.4938762150277527,
+      "RMSE (K)": 1.869191326490617,
+      "MAE (K)": 1.515085658106673,
+      "Error máx. (K)": 12.939338684082031,
+      "R²": 0.985942366962031
+    },
+    "stator_yoke": {
+      "MSE (K²)": 1.5742620656121025,
+      "RMSE (K)": 1.254696005258685,
+      "MAE (K)": 0.9387253588607033,
+      "Error máx. (K)": 12.953193664550781,
+      "R²": 0.9956996395239011
+    },
+    "stator_tooth": {
+      "MSE (K²)": 1.7446502438736773,
+      "RMSE (K)": 1.3208520900818825,
+      "MAE (K)": 1.0343901385963727,
+      "Error máx. (K)": 5.621986389160156,
+      "R²": 0.9964563254387072
+    },
+    "stator_winding": {
+      "MSE (K²)": 4.210464555543203,
+      "RMSE (K)": 2.0519416550046454,
+      "MAE (K)": 1.4926311091561337,
+      "Error máx. (K)": 12.330368041992188,
+      "R²": 0.994272192640815
+    },
+    "Media": {
+      "MSE (K²)": 2.755813270014184,
+      "RMSE (K)": 1.6600642367132015,
+      "MAE (K)": 1.2452080661799707,
+      "Error máx. (K)": 12.953193664550781,
+      "R²": 0.9930926311413636
+    }
+  },
+  "alarma": {
+    "limite": 80.0,
+    "margen_recall99": 2.5
+  },
+  "test_profiles": [
+    60,
+    62,
+    74
+  ]
+}

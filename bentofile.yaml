@@ -1,0 +1,19 @@
+# Configuración para empaquetar el servicio como «Bento» (opcional):
+#   bentoml build            -> crea un paquete autocontenido con código, modelo y dependencias
+#   bentoml serve sensor_virtual_motor:latest
+# Para el uso normal en local basta con:  bentoml serve service:SensorVirtual
+service: "service:SensorVirtual"
+labels:
+  proyecto: adi-entrega-final
+  autores: zubiaguirre-ormazabal-gamboa
+include:
+  - "service.py"
+  - "motortemp/*.py"
+models:
+  - "sensor_virtual_motor:latest"
+python:
+  packages:
+    - scikit-learn==1.9.1
+    - pandas
+    - numpy
+    - pydantic

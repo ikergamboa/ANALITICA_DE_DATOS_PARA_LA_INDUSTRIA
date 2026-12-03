@@ -1,0 +1,10 @@
+# Tema visual de la aplicación (colores del proyecto: grafito y cobre)
+[theme]
+base = "light"
+primaryColor = "#B45F27"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F1EA"
+textColor = "#15181C"
+
+[server]
+maxUploadSize = 400   # MB, para poder subir CSV grandes en «Sensor en vivo»

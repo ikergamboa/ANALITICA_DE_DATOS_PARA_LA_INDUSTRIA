@@ -1,0 +1,14 @@
+# Datos (demasiado grandes para GitHub: ver data/LEEME.md)
+data/measures_v2.csv
+data/processed/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Sistema
+.DS_Store
+Thumbs.db
