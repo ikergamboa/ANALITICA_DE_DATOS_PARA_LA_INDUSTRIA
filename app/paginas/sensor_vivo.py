@@ -7,6 +7,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import guia as G
 import utils as U
 import visuales as V
 from utils import C, F
@@ -14,6 +15,7 @@ from utils import C, F
 U.page_header("Despliegue con BentoML", "Sensor virtual en vivo",
               "Esta página **no usa el modelo directamente**: envía los datos a la API de BentoML "
               "(`service.py`) y muestra lo que responde, igual que lo haría el sistema de un vehículo.")
+G.mostrar_guia("paginas/sensor_vivo.py")
 
 info, err = U.api_status()
 if err:
@@ -79,7 +81,7 @@ with tab_sim:
             fig.add_vrect(x0=t_pre, x1=t_pre + t_on, fillcolor=U.COPPER, opacity=0.07, line_width=0,
                           annotation_text="motor trabajando", annotation_position="top left")
             fig.add_hline(y=limite, line_color=U.RED, line_dash="dot", annotation_text=f"límite {limite} °C")
-            st.plotly_chart(fig, width="stretch")
+            G.grafico(fig, 'Cómo se calentaría el motor en el ciclo elegido: reposo, trabajo y reposo.', 'La franja marca cuándo trabaja; la línea roja punteada es el límite.', 'Cuánto tarda en calentarse y en enfriarse cada zona en ese punto de trabajo.')
             pm = np.array(out["pm"])
             k1, k2, k3, k4 = st.columns(4)
             k1.metric("pm máximo estimado", f"{pm.max():.1f} °C")
@@ -127,9 +129,11 @@ with tab_csv:
                 pid0 = res[C.SESSION].iloc[0] if C.SESSION in res else 0
                 g0 = res[res[C.SESSION] == pid0] if C.SESSION in res else res
                 t = np.arange(len(g0)) / C.SAMPLE_RATE_HZ / 60
-                st.plotly_chart(plot_temps(t, {tg: g0[f"{tg}_estimado"] for tg in C.TARGETS},
-                                           g0[C.TARGETS] if tiene_real else None,
-                                           title=f"Sesión {pid0}"), width="stretch")
+                G.grafico(plot_temps(t, {tg: g0[f"{tg}_estimado"] for tg in C.TARGETS},
+                                     g0[C.TARGETS] if tiene_real else None, title=f"Sesión {pid0}"),
+                          "Las 4 temperaturas que estima la API para la primera sesión del fichero.",
+                          "Si el CSV trae las temperaturas reales, salen en trazo ancho para comparar.",
+                          "Si el modelo funciona con datos que tú le das.")
                 if tiene_real:
                     st.dataframe(F.regression_metrics(res[C.TARGETS], res[[f"{t}_estimado" for t in C.TARGETS]])
                                  .rename(index=U.label).style.format(precision=3), width="stretch")
@@ -158,11 +162,28 @@ with tab_rt:
     ver_graf = "Gráfica de temperaturas" in vistas
     iniciar = st.button("Iniciar simulación", type="primary")
 
+    if "Motor" in vistas:
+        G.leer("El motor en corte, con cada zona coloreada según la temperatura que estima la API.",
+               "Azul = frío, rojo = caliente; el rotor gira a la velocidad real. A la derecha, estimado frente a medido.",
+               "Con señales baratas, la API reconstruye lo que pasa dentro del motor.",
+               titulo="Motor · sensores reales y sensor virtual")
     motor_ph = st.empty()
+    if "Coche" in vistas:
+        G.leer("Un coche eléctrico con el motor, el inversor, la batería y la refrigeración a la vista.",
+               "El motor se colorea con sus temperaturas; un halo más grande = imanes más calientes. Los km/h son "
+               "ilustrativos.",
+               "Dónde se usa el modelo: el coche no tiene sensores dentro del motor.",
+               titulo="Dónde se usa el modelo · coche eléctrico")
     coche_ph = st.empty()
+    if "Cuadro de mandos" in vistas:
+        G.leer("Lo que vería el conductor: velocidad, potencia, temperaturas y testigos.",
+               "Potencia verde y negativa = frenada regenerativa; la línea roja de las barras es el límite.",
+               "Cuándo limitaría el coche la potencia gracias al sensor virtual.",
+               titulo="Cuadro de mandos")
     cuadro_ph = st.empty()
     k1, k2, k3, k4 = st.columns(4)
     m_t, m_err, m_lat, m_env = k1.empty(), k2.empty(), k3.empty(), k4.empty()
+    graf_info = st.empty()  # la explicación de la gráfica solo aparece cuando hay gráfica
     graf = st.empty()
     barra = st.empty()
     if not iniciar:  # motor en reposo, sin datos todavía
@@ -178,6 +199,13 @@ with tab_rt:
             st.error("No se encuentran los datos a 2 Hz (data/processed/raw_2hz.parquet o data/measures_v2.csv).")
             st.stop()
         ses = ses.head(int(minutos * 60 * C.SAMPLE_RATE_HZ))
+        if ver_graf:
+            with graf_info.container():
+                G.leer("Las temperaturas que estima la API (discontinuas) y las medidas (trazo ancho), según llegan "
+                       "los datos.",
+                       "Mismo color = misma zona; cuanto más juntas, mejor. La línea roja punteada es el límite.",
+                       "El modelo acierta en tiempo real con una sesión que nunca vio.",
+                       titulo=f"Gráfica de temperaturas · sesión {pid}")
         sid = f"vehiculo-{uuid.uuid4().hex[:6]}"
         U.api_post("reset_session", {"session_id": sid})
         paso = int(bloque_s * C.SAMPLE_RATE_HZ)
@@ -225,7 +253,8 @@ with tab_rt:
             if ver_graf:
                 sub = slice(None, None, 4)  # 1 de cada 4 puntos para que el gráfico vaya fluido
                 fig = plot_temps(t[sub], {k: v[sub] for k, v in acum.items()},
-                                 ses[C.TARGETS].iloc[:n].iloc[sub], title=f"Sesión {pid} · {sid}", height=420)
+                                 ses[C.TARGETS].iloc[:n].iloc[sub], height=420)
+                fig.update_layout(margin=dict(t=55))
                 fig.add_hline(y=lim_rt, line_color=U.RED, line_dash="dot")
                 graf.plotly_chart(fig, width="stretch", key=f"rt_{i}")
             barra.progress(min(1.0, n / len(ses)), text=f"{t[-1]:.0f} de {minutos} min")

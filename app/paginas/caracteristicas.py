@@ -9,12 +9,15 @@ from sklearn.decomposition import PCA
 from sklearn.feature_selection import mutual_info_regression
 from sklearn.preprocessing import StandardScaler
 
+import guia as G
+import selectores as S
 import utils as U
 from utils import C, F
 
 U.page_header("Ingeniería de características", "De señales instantáneas a memoria térmica",
               "El modelo solo ve una fila cada vez. Para que «recuerde» lo que ha pasado en los últimos minutos "
               "le damos **medias móviles exponenciales (EWMA)** de cada señal.")
+G.mostrar_guia("paginas/caracteristicas.py")
 
 df = U.load_features()
 BASE = C.INPUTS + F.DERIVED
@@ -28,11 +31,14 @@ with tab_ewma:
     with c1:
         sesiones = sorted(df[C.SESSION].unique())
         pid = st.selectbox("Sesión", sesiones, index=sesiones.index(10) if 10 in sesiones else 0)
-        var = st.selectbox("Señal", BASE, index=BASE.index("i_s"), format_func=U.label)
-        obj = st.selectbox("Temperatura a comparar", C.TARGETS, index=0, format_func=U.label)
+        var = S.elegir(st, "Señal", BASE, key="ewma_var")
+        obj = S.elegir(st, "Temperatura a comparar", C.TARGETS, key="ewma_obj")
         minutos = st.slider("Ventana (span) en minutos", 1, 120, 28,
                             help="span en muestras = minutos × 60 × 2 Hz")
     with c2:
+      if var is None or obj is None:
+        S.falta("una señal y una temperatura (prueba, por ejemplo, el módulo de corriente con el devanado)")
+      else:
         s = df[df[C.SESSION] == pid].reset_index(drop=True)
         span_ds = max(1, minutos * 60 * C.SAMPLE_RATE_HZ / C.DOWNSAMPLE)  # misma ventana a 0,5 Hz
         ew = s[var].ewm(span=span_ds, adjust=False).mean()
@@ -46,8 +52,10 @@ with tab_ewma:
         r_inst, r_ew = s[var].corr(s[obj]), ew.corr(s[obj])
         fig.update_layout(height=430, title=f"Correlación con {U.label(obj)}: instantánea {r_inst:.2f} → EWMA {r_ew:.2f}")
         fig.update_xaxes(title_text="minutos"); fig.update_yaxes(title_text="°C", secondary_y=True)
-        st.plotly_chart(fig, width="stretch")
+        G.grafico(fig, 'La señal tal cual (gris), su media móvil (azul) y la temperatura (cobre).', 'El título compara la correlación de la señal instantánea con la de su media móvil.', 'La media móvil se parece mucho más a la temperatura: así se le da memoria al modelo.')
 
+    S.explicar(S.grupo("Señal", BASE, S.VARIABLES, var),
+               S.grupo("Temperatura a comparar", C.TARGETS, S.TEMPERATURAS, obj, color=U.COPPER))
     st.markdown("##### ¿Qué ventana explica mejor cada temperatura?")
     st.caption("Correlación entre la EWMA de la señal elegida y cada temperatura, para ventanas de 1 a 120 min "
                "(todas las sesiones, calculada por sesión). El máximo indica la escala de tiempo térmica de cada zona.")
@@ -62,16 +70,19 @@ with tab_ewma:
             rows.append({"minutos": m, **{t: abs(e.corr(d[t])) for t in C.TARGETS}})
         return pd.DataFrame(rows)
 
-    cv = corr_por_ventana(var)
-    fig = go.Figure()
-    for tg in C.TARGETS:
-        fig.add_trace(go.Scatter(x=cv["minutos"], y=cv[tg], name=U.label(tg), mode="lines+markers",
-                                 line=dict(color=U.COLORES_T[tg], width=3)))
-    for sp in C.EWMA_SPANS:
-        fig.add_vline(x=sp / C.SAMPLE_RATE_HZ / 60, line_dash="dot", line_color="#B4BAC2")
-    fig.update_layout(height=380, xaxis_title="ventana de la EWMA (min) · líneas punteadas: ventanas del modelo",
-                      yaxis_title="|correlación|")
-    st.plotly_chart(fig, width="stretch")
+    if var is None:
+        S.falta("una señal")
+    else:
+        cv = corr_por_ventana(var)
+        fig = go.Figure()
+        for tg in C.TARGETS:
+            fig.add_trace(go.Scatter(x=cv["minutos"], y=cv[tg], name=U.label(tg), mode="lines+markers",
+                                     line=dict(color=U.COLORES_T[tg], width=3)))
+        for sp in C.EWMA_SPANS:
+            fig.add_vline(x=sp / C.SAMPLE_RATE_HZ / 60, line_dash="dot", line_color="#B4BAC2")
+        fig.update_layout(height=380, xaxis_title="ventana de la EWMA (min) · líneas punteadas: ventanas del modelo",
+                          yaxis_title="|correlación|")
+        G.grafico(fig, 'Cuánto se parece la media móvil de la señal a cada temperatura, según la ventana.', 'Busca el pico de cada curva; las líneas punteadas son las 4 ventanas del modelo.', 'Cada zona tiene su ventana ideal: por eso el modelo usa varias a la vez.')
     U.nota("Ninguna ventana sirve para todo: cada zona del motor tiene su propia «velocidad térmica». "
            f"Por eso el modelo usa a la vez cuatro ventanas ({', '.join(f'{s/120:.0f}' for s in C.EWMA_SPANS)} min) "
            "y deja que el algoritmo combine la memoria corta y la larga.")
@@ -80,7 +91,7 @@ with tab_ewma:
 with tab_rel:
     c1, c2 = st.columns([1, 3])
     with c1:
-        obj = st.selectbox("Temperatura", C.TARGETS, format_func=U.label, key="rel_obj")
+        obj = S.elegir(st, "Temperatura", C.TARGETS, key="rel_obj")
         topk = st.slider("Mostrar las k más relevantes", 5, 40, 20)
         n = st.select_slider("Muestras para la información mutua", [5_000, 10_000, 20_000, 40_000], 10_000)
 
@@ -92,14 +103,18 @@ with tab_rel:
         corr = smp[cols].corrwith(smp[obj]).abs()
         return pd.DataFrame({"Información mutua": mi, "|Pearson|": corr.values}, index=cols)
 
-    rel = relevancia(obj, n).sort_values("Información mutua", ascending=False).head(topk)
-    rel["tipo"] = np.where(rel.index.str.contains("ewma"), "media móvil (EWMA)", "instantánea / derivada")
     with c2:
+      if obj is None:
+        S.falta("la temperatura cuya relevancia quieres ver")
+      else:
+        rel = relevancia(obj, n).sort_values("Información mutua", ascending=False).head(topk)
+        rel["tipo"] = np.where(rel.index.str.contains("ewma"), "media móvil (EWMA)", "instantánea / derivada")
         fig = px.bar(rel.iloc[::-1], x="Información mutua", y=rel.index[::-1], color="tipo", orientation="h",
                      color_discrete_map={"media móvil (EWMA)": U.COPPER, "instantánea / derivada": U.BLUE},
                      hover_data=["|Pearson|"])
         fig.update_layout(height=max(380, topk * 22), yaxis_title="", title=f"Variables más informativas para {U.label(obj)}")
-        st.plotly_chart(fig, width="stretch")
+        G.grafico(fig, 'Las variables que más información dan sobre la temperatura elegida.', 'Barra larga = más informativa; cobre = media móvil, azul = valor instantáneo.', 'Las medias móviles ocupan los primeros puestos.')
+    S.explicar(S.grupo("Temperatura", C.TARGETS, S.TEMPERATURAS, obj, color=U.COPPER))
     imp = U.load_csv_artifact("importancia_permutacion.csv")
     if imp is not None:
         st.markdown("##### Importancia por permutación del modelo final (calculada en el notebook)")
@@ -107,7 +122,7 @@ with tab_rel:
         fig = px.bar(x=s.values[::-1], y=s.index[::-1], orientation="h",
                      labels={"x": "aumento del MSE al desordenar la variable (K²)", "y": ""})
         fig.update_traces(marker_color=U.INK); fig.update_layout(height=max(380, topk * 22))
-        st.plotly_chart(fig, width="stretch")
+        G.grafico(fig, 'Cuánto empeora el modelo final si se desordena cada variable.', 'Barra larga = el modelo depende mucho de esa variable.', 'Lo que más usa el modelo son las medias del refrigerante y de la corriente.')
     U.nota("La información mutua mide cuánto dice una variable sobre la temperatura, aunque la relación no sea lineal. "
            "Las primeras posiciones son casi siempre medias móviles: confirman que la memoria térmica es la clave.")
 
@@ -116,7 +131,8 @@ with tab_pca:
     c1, c2 = st.columns([1, 3])
     with c1:
         ncomp = st.slider("Componentes principales", 2, 40, 10)
-        color = st.selectbox("Colorear la proyección por", C.TARGETS + ["motor_speed", "coolant"], format_func=U.label)
+        color = S.elegir(st, "Colorear la proyección por", C.TARGETS + ["motor_speed", "coolant"], key="pca_color",
+                         help="Opcional: sin elegir nada, los puntos salen de un solo color.")
 
     @st.cache_data(show_spinner="Ajustando PCA…")
     def ajustar_pca():
@@ -138,13 +154,16 @@ with tab_pca:
                              marker_color=[U.COPPER if i < ncomp else "#D5CDBE" for i in range(40)]))
         fig.add_trace(go.Scatter(x=k, y=cum[:40], name="acumulada", line=dict(color=U.INK, width=2)), secondary_y=True)
         fig.update_layout(height=340, title="Varianza explicada", xaxis_title="componente")
-        st.plotly_chart(fig, width="stretch")
+        G.grafico(fig, 'Cuánta información recoge cada componente principal (barras) y el total acumulado (línea).', 'Las barras en cobre son las componentes que has elegido con el control.', 'Con pocas componentes se recoge la mayor parte de la variación de los datos.')
     c3, c4 = st.columns(2)
     with c3:
-        fig = px.scatter(x=proj[:, 0], y=proj[:, 1], color=smp[color].values, opacity=0.5,
-                         color_continuous_scale="Inferno", labels={"x": "PC1", "y": "PC2", "color": U.label(color)})
+        fig = px.scatter(x=proj[:, 0], y=proj[:, 1], color=smp[color].values if color else None, opacity=0.5,
+                         color_continuous_scale="Inferno",
+                         labels={"x": "PC1", "y": "PC2", **({"color": U.label(color)} if color else {})})
         fig.update_traces(marker=dict(size=3)); fig.update_layout(height=420, title="Proyección en las dos primeras componentes")
-        st.plotly_chart(fig, width="stretch")
+        G.grafico(fig, 'Todos los datos proyectados sobre las dos primeras componentes.', 'Cada punto es un instante; el color es la variable elegida, si eliges una.', 'Si los colores forman zonas, esas componentes llevan información de esa variable.')
+        S.explicar(S.grupo("Colorear la proyección por", C.TARGETS + ["motor_speed", "coolant"], S.VARIABLES,
+                           color), columnas=2)
     with c4:
         pc = st.radio("Cargas de la componente", ["PC1", "PC2", "PC3"], horizontal=True)
         j = int(pc[-1]) - 1
@@ -152,7 +171,7 @@ with tab_pca:
         top = load.reindex(load.abs().sort_values(ascending=False).index).head(12)
         fig = px.bar(x=top.values[::-1], y=top.index[::-1], orientation="h", labels={"x": "carga", "y": ""})
         fig.update_traces(marker_color=U.BLUE); fig.update_layout(height=420, title=f"Variables que más pesan en {pc}")
-        st.plotly_chart(fig, width="stretch")
+        G.grafico(fig, 'Qué variables originales forman la componente elegida.', 'Barra larga, positiva o negativa = la variable pesa mucho en esa componente.', 'Ayuda a interpretar qué «resume» cada componente.')
     res = U.load_results()
     if res and res.get("reduccion"):
         red = pd.DataFrame(res["reduccion"])
@@ -161,6 +180,6 @@ with tab_pca:
                       color="Método", markers=True, color_discrete_sequence=[U.COPPER, U.BLUE], log_y=True)
         fig.add_hline(y=C.OBJETIVO_MINIMO_MSE, line_dash="dash", annotation_text="objetivo mínimo")
         fig.update_layout(height=350, yaxis_title="MSE en validación (K², log)")
-        st.plotly_chart(fig, width="stretch")
+        G.grafico(fig, 'El error en validación al quedarse con menos variables o componentes (notebook).', 'Más abajo = mejor; la línea discontinua es el objetivo mínimo.', 'Con PCA hacen falta muchas componentes; quedarse con las 35 variables más importantes funciona igual de bien.')
         U.nota("Pocas componentes explican casi toda la varianza de las <b>entradas</b>, pero no necesariamente la "
                "información que importa para las <b>temperaturas</b>: compara esta curva con la de varianza explicada.")

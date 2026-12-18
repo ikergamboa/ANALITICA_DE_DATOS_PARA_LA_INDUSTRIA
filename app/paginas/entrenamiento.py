@@ -7,6 +7,8 @@ import plotly.graph_objects as go
 import streamlit as st
 from sklearn.model_selection import GroupKFold, cross_val_score
 
+import guia as G
+import selectores as S
 import utils as U
 from utils import C, F
 from motortemp import models as M
@@ -14,6 +16,7 @@ from motortemp import models as M
 U.page_header("Modelos", "Entrenar y comparar modelos",
               "Elige modelos, variables e hiperparámetros. Cada modelo se entrena con las sesiones de entrenamiento "
               "y se evalúa con **sesiones completas que nunca ha visto**.")
+G.mostrar_guia("paginas/entrenamiento.py")
 
 df = U.load_features()
 if "historial" not in st.session_state:
@@ -29,19 +32,17 @@ with st.form("config"):
     c1, c2, c3 = st.columns(3)
     with c1:
         st.markdown("**1 · Modelos**")
-        elegidos = st.multiselect("Modelos a comparar", M.available_models(),
-                                  default=["Ridge", "Red neuronal (MLP)"])
-        for n in elegidos:
-            st.caption(f"*{n}*: {M.DESCRIPTIONS[n]}")
+        elegidos = S.elegir_varios(st, "Modelos a comparar", M.available_models(), key="ent_modelos",
+                                   fmt=S.fmt_modelo)
     with c2:
         st.markdown("**2 · Variables y salidas**")
-        use_raw = st.checkbox("Señales instantáneas (8)", True)
-        use_der = st.checkbox("Derivadas físicas (i_s, u_s, potencias)", True)
-        spans = st.multiselect("Ventanas de memoria (EWMA)", C.EWMA_SPANS, default=C.EWMA_SPANS,
-                               format_func=lambda s: min_por_span[s])
+        use_raw = st.checkbox("Señales instantáneas (8)", False)
+        use_der = st.checkbox("Derivadas físicas (i_s, u_s, potencias)", False)
+        spans = S.elegir_varios(st, "Ventanas de memoria (EWMA)", C.EWMA_SPANS, key="ent_spans",
+                                fmt=lambda s: min_por_span[s])
         sin_par = st.checkbox("Excluir el par (torque)", False,
                               help="En un coche el par no se mide directamente: se estima.")
-        targets = st.multiselect("Temperaturas a estimar", C.TARGETS, default=C.TARGETS, format_func=U.label)
+        targets = S.elegir_varios(st, "Temperaturas a estimar", C.TARGETS, key="ent_targets")
     with c3:
         st.markdown("**3 · Datos y validación**")
         test_prof = st.multiselect("Sesiones de test", sesiones, default=C.TEST_PROFILES)
@@ -49,6 +50,34 @@ with st.form("config"):
                          help="Menos filas = entrenamiento más rápido. Todas las sesiones siguen representadas.")
         cv = st.checkbox("Añadir validación cruzada por sesiones (GroupKFold, 3 pliegues)", False,
                          help="Más fiable pero tarda unas 3 veces más.")
+
+    with st.expander("¿Qué significa cada opción? · modelos, variables y temperaturas", expanded=False,
+                     icon=":material/help:"):
+        e1, e2, e3 = st.columns(3)
+        with e1:
+            st.markdown("**Modelos**")
+            for n in M.available_models():
+                st.markdown(f"<div style='font-size:.82rem;margin-bottom:6px'><b style='color:{U.COPPER}'>{n}</b> · "
+                            f"{S.MODELOS[n]}</div>", unsafe_allow_html=True)
+        with e2:
+            st.markdown("**Variables de entrada**")
+            for n, txt in [
+                ("Señales instantáneas (8)", "los valores medidos en ese instante (tensiones, corrientes, velocidad, "
+                 "par, refrigerante y ambiente). No tienen memoria: por sí solas explican mal la temperatura."),
+                ("Derivadas físicas", "magnitudes con significado físico calculadas a partir de las señales: módulo "
+                 "de corriente y de tensión y potencias. Las pérdidas en el cobre son ∝ i_s²."),
+                ("Ventanas EWMA", "medias móviles de todas las anteriores: la <b>memoria térmica</b>. 11 min recoge "
+                 "calentamientos rápidos (devanado); 79 min, la inercia lenta (yugo e imanes). Sin ninguna ventana "
+                 "el error se multiplica."),
+                ("Excluir el par", "en un coche de serie el par no se mide, se estima. Sirve para comprobar si el "
+                 "modelo funciona sin él.")]:
+                st.markdown(f"<div style='font-size:.82rem;margin-bottom:6px'><b style='color:{U.BLUE}'>{n}</b> · "
+                            f"{txt}</div>", unsafe_allow_html=True)
+        with e3:
+            st.markdown("**Temperaturas a estimar**")
+            for t in C.TARGETS:
+                st.markdown(f"<div style='font-size:.82rem;margin-bottom:6px'><b style='color:{U.COLORES_T[t]}'>"
+                            f"{U.label(t)}</b> · {S.TEMPERATURAS[t]}</div>", unsafe_allow_html=True)
 
     with st.expander("Hiperparámetros", expanded=False):
         h1, h2, h3 = st.columns(3)
@@ -136,7 +165,8 @@ if lanzar:
 # --------------------------------------------------------------------------
 ult = st.session_state.get("ultimo")
 if not ult or not ult["resultados"]:
-    st.info("Configura el experimento y pulsa **Entrenar y evaluar**. Con los valores por defecto tarda menos de un minuto.")
+    st.info("Elige al menos un modelo, un grupo de variables y una temperatura, y pulsa **Entrenar y evaluar**. "
+            "Con dos modelos y todas las variables tarda menos de un minuto.", icon=":material/touch_app:")
     st.stop()
 
 res = pd.DataFrame(ult["resultados"]).T
@@ -162,7 +192,7 @@ with c1:
     fig.add_hline(y=C.OBJETIVO_MINIMO_MSE, line_dash="dash", annotation_text="objetivo mínimo 4,5")
     fig.add_hline(y=C.OBJETIVO_META_MSE, line_dash="dot", annotation_text="meta 3,0")
     fig.update_layout(height=420, title="MSE por temperatura")
-    st.plotly_chart(fig, width="stretch")
+    G.grafico(fig, 'El error de cada modelo entrenado, separado por temperatura.', 'Barra baja = mejor; las líneas marcan el objetivo (4,5) y la meta (3).', 'Qué modelo gana y qué zona del motor le cuesta más.')
 with c2:
     bench = pd.DataFrame(C.BENCHMARK).T
     fig = go.Figure()
@@ -173,40 +203,46 @@ with c2:
                              marker=dict(size=14, color=U.COPPER, symbol="diamond")))
     fig.update_layout(height=420, title="Precisión frente a tamaño (y frente a la literatura)",
                       xaxis=dict(type="log", title="nº de parámetros (log)"), yaxis_title="MSE medio (K²)")
-    st.plotly_chart(fig, width="stretch")
+    G.grafico(fig, 'Precisión (vertical) frente a tamaño (horizontal) de tus modelos y de los publicados.', 'Abajo a la izquierda es lo ideal: preciso y pequeño.', 'Si un modelo grande compensa su tamaño frente a otros más simples.')
 
 st.subheader("Estimación frente a medida")
 c1, c2, c3 = st.columns(3)
 sp = c1.selectbox("Sesión de test", ult["test_prof"])
-tg = c2.selectbox("Temperatura", ult["targets"], format_func=U.label)
-mods = c3.multiselect("Modelos", list(ult["preds"]), default=[mejor])
-test_now = df.loc[ult["test_idx"]]
-mask = (test_now[C.SESSION] == sp).values
-j = ult["targets"].index(tg)
-t = U.session_minutes(mask.sum())
-fig = go.Figure()
-fig.add_trace(go.Scatter(x=t, y=test_now[tg].values[mask], name="medido", line=dict(color=U.INK, width=4)))
-for i, n in enumerate(mods):
-    fig.add_trace(go.Scatter(x=t, y=ult["preds"][n][mask, j], name=n,
-                             line=dict(width=2, dash="dash", color=U.COLORES_MODELOS[i % 8])))
-fig.update_layout(height=420, xaxis_title="minutos", yaxis_title="°C", title=f"Sesión {sp} · {U.label(tg)}")
-st.plotly_chart(fig, width="stretch")
+tg = S.elegir(c2, "Temperatura", ult["targets"], key="ent_res_tg")
+mods = S.elegir_varios(c3, "Modelos", list(ult["preds"]), key="ent_res_mods", fmt=S.fmt_modelo)
+S.explicar(S.grupo("Temperatura", ult["targets"], S.TEMPERATURAS, tg),
+           S.grupo("Modelos", list(ult["preds"]), S.MODELOS, mods, fmt=S.fmt_modelo, color=U.COPPER))
+if tg is None or not mods:
+    S.falta(f"una temperatura y al menos un modelo (el mejor de este experimento es {mejor})")
+    tg = None
+if tg is not None:
+    test_now = df.loc[ult["test_idx"]]
+    mask = (test_now[C.SESSION] == sp).values
+    j = ult["targets"].index(tg)
+    t = U.session_minutes(mask.sum())
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=t, y=test_now[tg].values[mask], name="medido", line=dict(color=U.INK, width=4)))
+    for i, n in enumerate(mods):
+        fig.add_trace(go.Scatter(x=t, y=ult["preds"][n][mask, j], name=n,
+                                 line=dict(width=2, dash="dash", color=U.COLORES_MODELOS[i % 8])))
+    fig.update_layout(height=420, xaxis_title="minutos", yaxis_title="°C", title=f"Sesión {sp} · {U.label(tg)}")
+    G.grafico(fig, 'La temperatura medida (negro) y la que estima cada modelo (discontinuas) en una sesión de test.', 'Cuanto más pegada a la línea negra, mejor.', 'En qué momentos de la sesión falla cada modelo.')
 
-c1, c2 = st.columns(2)
-with c1:
-    errs = pd.DataFrame({n: ult["preds"][n][:, j] - test_now[tg].values for n in mods})
-    fig = px.histogram(errs.melt(var_name="modelo", value_name="error"), x="error", color="modelo", nbins=80,
-                       barmode="overlay", opacity=0.6, labels={"error": "estimado − medido (K)"})
-    fig.update_layout(height=350, title="Distribución del error (todas las sesiones de test)")
-    st.plotly_chart(fig, width="stretch")
-with c2:
-    if mods:
-        e = np.abs(ult["preds"][mods[0]][:, j] - test_now[tg].values)
-        d = pd.DataFrame({"velocidad": test_now["motor_speed"].values, "par": test_now["torque"].values, "error": e})
-        fig = px.density_heatmap(d, x="velocidad", y="par", z="error", histfunc="avg", nbinsx=12, nbinsy=10,
-                                 color_continuous_scale="Reds", labels={"error": "error abs. medio (K)"})
-        fig.update_layout(height=350, title=f"{mods[0]}: dónde se equivoca más")
-        st.plotly_chart(fig, width="stretch")
+    c1, c2 = st.columns(2)
+    with c1:
+        errs = pd.DataFrame({n: ult["preds"][n][:, j] - test_now[tg].values for n in mods})
+        fig = px.histogram(errs.melt(var_name="modelo", value_name="error"), x="error", color="modelo", nbins=80,
+                           barmode="overlay", opacity=0.6, labels={"error": "estimado − medido (K)"})
+        fig.update_layout(height=350, title="Distribución del error (todas las sesiones de test)")
+        G.grafico(fig, 'Cómo se reparten los errores (estimado − medido) de cada modelo.', 'Lo ideal es una campana estrecha y centrada en 0.', 'Si un modelo se equivoca siempre hacia arriba o hacia abajo (sesgo).')
+    with c2:
+        if mods:
+            e = np.abs(ult["preds"][mods[0]][:, j] - test_now[tg].values)
+            d = pd.DataFrame({"velocidad": test_now["motor_speed"].values, "par": test_now["torque"].values, "error": e})
+            fig = px.density_heatmap(d, x="velocidad", y="par", z="error", histfunc="avg", nbinsx=12, nbinsy=10,
+                                     color_continuous_scale="Reds", labels={"error": "error abs. medio (K)"})
+            fig.update_layout(height=350, title=f"{mods[0]}: dónde se equivoca más")
+            G.grafico(fig, 'El error medio del primer modelo elegido en cada zona de velocidad y par.', 'Más rojo = más error en ese punto de trabajo.', 'En qué condiciones de uso es menos fiable.')
 
 # --------------------------------------------------------------------------
 st.subheader("Historial de experimentos de esta sesión")
@@ -217,7 +253,7 @@ if not hist.empty:
     fig.update_traces(marker=dict(size=12))
     fig.add_hline(y=C.OBJETIVO_MINIMO_MSE, line_dash="dash")
     fig.update_layout(height=360)
-    st.plotly_chart(fig, width="stretch")
+    G.grafico(fig, 'Todos tus experimentos de esta sesión: tamaño frente a error.', 'Cada símbolo es un experimento; pasa el ratón para ver su configuración.', 'Qué cambios de configuración mejoran de verdad el resultado.')
     st.dataframe(hist.style.format(precision=3), width="stretch")
     c1, c2 = st.columns([1, 4])
     c1.download_button("Descargar CSV", hist.to_csv(index=False).encode(), "experimentos.csv", "text/csv")

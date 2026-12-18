@@ -31,6 +31,9 @@ paginas = {
     "Despliegue": [
         st.Page("paginas/sensor_vivo.py", title="Sensor en vivo (BentoML)", icon=":material/sensors:"),
     ],
+    "Cierre": [
+        st.Page("paginas/conclusiones.py", title="Conclusiones", icon=":material/flag:"),
+    ],
 }
 nav = st.navigation(paginas)
 

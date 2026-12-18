@@ -99,7 +99,6 @@ def banco_html(lect: dict, medidas: dict, angulo: float = 0.0, minuto: float | N
 <div style="width:100%;max-width:1150px;margin:auto">{_estilos()}
 <svg viewBox="0 0 1000 470" xmlns="http://www.w3.org/2000/svg" role="img" style="width:100%;height:auto;{FONT}"
      aria-label="Banco de pruebas del motor con las medidas del instante elegido">
-  <text x="20" y="30" font-size="13" letter-spacing="1" fill="#C56A2D">BANCO DE PRUEBAS · UNIVERSIDAD DE PADERBORN</text>
   <text x="20" y="52" font-size="12.5" fill="#6B727C">{'Minuto ' + format(minuto, '.1f') + ' de la sesión · ' if minuto is not None else ''}todas las cifras son medidas reales a 2 Hz</text>
 
   <!-- bancada -->
@@ -197,7 +196,6 @@ def coche_html(lect: dict, est: dict, angulo_rueda: float = 0.0, d0: float = 0.0
 <svg viewBox="0 0 960 420" xmlns="http://www.w3.org/2000/svg" role="img" style="width:100%;height:auto;{FONT}"
      aria-label="Coche eléctrico con las temperaturas del motor estimadas por el sensor virtual">
   <defs><radialGradient id="calor"><stop offset="0" stop-color="{c_pm}" stop-opacity="1"/><stop offset="1" stop-color="{c_pm}" stop-opacity="0"/></radialGradient></defs>
-  <text x="20" y="30" font-size="13" letter-spacing="1" fill="#C56A2D">DÓNDE SE USA EL MODELO · COCHE ELÉCTRICO</text>
   <text x="20" y="52" font-size="12.5" fill="#6B727C">El coche no tiene sensores dentro del motor: las temperaturas son las del sensor virtual (API).</text>
 
   <!-- carretera -->
@@ -317,4 +315,133 @@ def cuadro_html(lect: dict, est: dict, alarma: bool = False, limite: float = 80.
   {testigo(40, '⚠ Motor caliente · potencia limitada', alarma, '#C0392B')}
   {testigo(310, '↺ Frenada regenerativa', regen, '#4CAF7A')}
   {testigo(580, '● Sensor virtual conectado', True, '#2C5F8A')}
+</svg></div>""")
+
+
+# --------------------------------------------------------------------------
+# 4) Dos coches, mismo recorrido
+# --------------------------------------------------------------------------
+def _coche_mini(x, y, limitado, angulo, rev_s):
+    """Coche pequeño de perfil (para los carriles de la comparación)."""
+    color = "#C0392B" if limitado else "#2C5F8A"
+    rueda = lambda cx: (f"<g transform='translate({cx} {y + 30})'><circle r='12' fill='#15181C'/>"
+                        f"<g class='vgira' style='{_giro(rev_s, angulo)}'><line x1='0' y1='-8' x2='0' y2='8' "
+                        f"stroke='#B4BAC2' stroke-width='3'/><line x1='-8' y1='0' x2='8' y2='0' stroke='#B4BAC2' "
+                        f"stroke-width='3'/></g></g>")
+    return (f"<g transform='translate({2 * x:.1f} 0) scale(-1 1)'><path d='M{x - 46} {y + 30} V{y + 16} Q{x - 44} {y + 8} {x - 30} {y + 6} L{x - 14} {y + 4} "
+            f"Q{x - 2} {y - 10} {x + 14} {y - 10} L{x + 26} {y - 10} Q{x + 36} {y - 8} {x + 44} {y + 6} "
+            f"Q{x + 52} {y + 10} {x + 52} {y + 22} V{y + 30} Z' fill='{color}' stroke='#15181C' stroke-width='1.5'/></g>"
+            + rueda(x - 30) + rueda(x + 26))
+
+
+def carrera_html(lect: dict, carriles: list[dict], minuto: float, total: float, angulo: float = 0.0) -> str:
+    """Dos coches recorren la MISMA sesión real. Cada uno limita la potencia cuando la temperatura que estima
+    su sensor virtual supera límite − margen. Se cuentan los minutos con potencia limitada y cuántos de
+    ellos eran innecesarios (la temperatura real estaba por debajo del límite)."""
+    vel = float(lect.get("motor_speed", 0.0))
+    rev_s = min(2.0, max(0.0, vel) / 6000 * 2.0)
+    frac = 0 if total <= 0 else min(1.0, minuto / total)
+    x_car = 150 + frac * 560
+    s = (f"<text x='20' y='48' font-size='12.5' fill='#6B727C'>Minuto {minuto:.0f} de {total:.0f} · "
+         f"{_fmt(vel, 'rpm')} · {round(potencia_kw(lect)) + 0.0:.0f} kW pedidos por el conductor</text>")
+    for k, c in enumerate(carriles):
+        y0 = 78 + k * 150
+        lim = c["limitado"]
+        s += (f"<rect x='10' y='{y0}' width='940' height='134' rx='14' fill='{'#FBEBEB' if lim else '#F4F1EA'}'/>"
+              f"<text x='28' y='{y0 + 26}' font-size='14' font-weight='700' fill='#15181C'>{c['titulo']}</text>"
+              f"<text x='28' y='{y0 + 46}' font-size='12' fill='#6B727C'>{c['modelo']} · margen {c['margen']:.1f} K "
+              f"→ limita a partir de {c['umbral']:.1f} °C estimados</text>"
+              # carretera y coche
+              f"<line x1='100' y1='{y0 + 112}' x2='760' y2='{y0 + 112}' stroke='#4A515B' stroke-width='6'/>"
+              f"<line x1='100' y1='{y0 + 112}' x2='{x_car:.0f}' y2='{y0 + 112}' stroke='#C56A2D' stroke-width='6'/>"
+              + _coche_mini(x_car, y0 + 70, lim, angulo, rev_s) +
+              # testigo
+              f"<rect x='790' y='{y0 + 16}' width='146' height='30' rx='15' fill='{'#C0392B' if lim else '#E3DDD1'}' "
+              f"style='{'animation: vpulso 1s ease-in-out infinite;' if lim else ''}'/>"
+              f"<text x='863' y='{y0 + 36}' font-size='12' font-weight='600' text-anchor='middle' "
+              f"fill='{'#FFFFFF' if lim else '#6B727C'}'>{'⚠ potencia limitada' if lim else 'plena potencia'}</text>"
+              f"<text x='790' y='{y0 + 72}' font-size='12' fill='#6B727C'>estimado ahora</text>"
+              f"<text x='936' y='{y0 + 72}' font-size='14' font-weight='600' text-anchor='end' "
+              f"fill='{temp_color(c['est'])}'>{_fmt(c['est'], '°C', 1)}</text>"
+              f"<text x='790' y='{y0 + 94}' font-size='12' fill='#6B727C'>min limitado</text>"
+              f"<text x='936' y='{y0 + 94}' font-size='14' font-weight='600' text-anchor='end' fill='#15181C'>"
+              f"{c['min_lim']:.0f}</text>"
+              f"<text x='790' y='{y0 + 116}' font-size='12' fill='#6B727C'>…sin necesidad</text>"
+              f"<text x='936' y='{y0 + 116}' font-size='14' font-weight='700' text-anchor='end' fill='#C0392B'>"
+              f"{c['min_innec']:.0f}</text>")
+    return _una_linea(f"""<div style="width:100%;max-width:1150px;margin:auto">{_estilos()}
+<svg viewBox="0 0 960 390" xmlns="http://www.w3.org/2000/svg" role="img" style="width:100%;height:auto;{FONT}"
+     aria-label="Dos coches con distinto sensor virtual recorriendo la misma sesión">{s}</svg></div>""")
+
+
+# --------------------------------------------------------------------------
+# 5) Portada: qué mide el coche y qué estima el sensor virtual
+# --------------------------------------------------------------------------
+def portada_html(rmse: dict | None = None) -> str:
+    """Esquema estático del problema y de la solución. rmse: error típico por zona (K) del modelo final."""
+    rmse = rmse or {}
+    senales = [("Corrientes", "inversor"), ("Tensiones", "inversor"),
+               ("Velocidad", "encoder"), ("Par", "control"), ("Refrigerante", "sensor"), ("Ambiente", "sensor")]
+    s = ""
+    for k, (nombre, origen) in enumerate(senales):
+        y = 92 + k * 42
+        s += (f"<rect x='20' y='{y - 17}' width='190' height='32' rx='16' fill='#E2EFEF' stroke='#2C8A8A'/>"
+              f"<circle cx='38' cy='{y - 1}' r='5' fill='#2C8A8A'/>"
+              f"<text x='52' y='{y + 3}' font-size='12.5' fill='#15181C'>{nombre}</text>"
+              f"<text x='202' y='{y + 3}' font-size='10.5' text-anchor='end' fill='#6B727C'>{origen}</text>"
+              f"<path d='M210 {y - 1} C 240 {y - 1}, 245 228, 268 228' fill='none' stroke='#2C8A8A' "
+              f"stroke-opacity='.45'/>")
+    zonas = [("Imanes (rotor)", "pm", 60), ("Devanado", "stator_winding", 0), ("Dientes", "stator_tooth", 0),
+             ("Yugo", "stator_yoke", 0)]
+    # motor en corte, con interrogantes
+    dientes = "".join(f"<rect x='-7' y='-92' width='14' height='30' fill='#D3CEC4' transform='rotate({k * 30})'/>"
+                      for k in range(12))
+    imanes = "".join(f"<rect x='-11' y='-46' width='22' height='9' rx='2' fill='#C9C3B8' transform='rotate({k * 45})'/>"
+                     for k in range(8))
+    motor = (f"<g transform='translate(355 228)'><circle r='118' fill='#E3DDD1' stroke='#15181C' stroke-width='2'/>"
+             f"<circle r='96' fill='#ECE7DD'/>{dientes}<circle r='58' fill='#B4BAC2' stroke='#15181C'/>{imanes}"
+             f"<circle r='10' fill='#15181C'/>"
+             f"<text y='-100' font-size='22' font-weight='700' text-anchor='middle' fill='#C56A2D'>?</text>"
+             f"<text x='-78' y='8' font-size='22' font-weight='700' text-anchor='middle' fill='#C56A2D'>?</text>"
+             f"<text x='0' y='-18' font-size='22' font-weight='700' text-anchor='middle' fill='#C56A2D'>?</text>"
+             f"<text x='78' y='8' font-size='22' font-weight='700' text-anchor='middle' fill='#C56A2D'>?</text></g>"
+             f"<text x='355' y='372' font-size='12' text-anchor='middle' fill='#6B727C'>dentro del motor no hay sensores</text>")
+    pasos = ""
+    for k, (titulo, sub) in enumerate([("Memoria térmica", "EWMA de 11 a 79 min"),
+                                       ("Red neuronal", "ensemble de 5 MLP"),
+                                       ("4 temperaturas", "cada 0,5 s")]):
+        x = 520 + k * 0
+        y = 96 + k * 74
+        pasos += (f"<rect x='{x}' y='{y}' width='170' height='54' rx='10' fill='#23282F'/>"
+                  f"<text x='{x + 85}' y='{y + 23}' font-size='13' font-weight='600' text-anchor='middle' "
+                  f"fill='#F4F1EA'>{titulo}</text><text x='{x + 85}' y='{y + 41}' font-size='11' "
+                  f"text-anchor='middle' fill='#B4BAC2'>{sub}</text>")
+        if k < 2:
+            pasos += f"<path d='M{x + 85} {y + 54} V{y + 72}' stroke='#9AA0A8' stroke-width='2'/>"
+    salidas = ""
+    for k, (nombre, t, _) in enumerate(zonas):
+        y = 104 + k * 50
+        err = rmse.get(t)
+        salidas += (f"<rect x='740' y='{y}' width='200' height='38' rx='8' fill='#F8E9DE' stroke='#C56A2D'/>"
+                    f"<text x='754' y='{y + 24}' font-size='13' font-weight='600' fill='#15181C'>{nombre}</text>"
+                    f"<text x='928' y='{y + 24}' font-size='11.5' text-anchor='end' fill='#6B727C'>"
+                    f"{'± ' + format(err, '.1f') + ' K' if err is not None else ''}</text>")
+    return _una_linea(f"""<div style="width:100%;max-width:1150px;margin:auto">{_estilos()}
+<svg viewBox="0 0 960 390" xmlns="http://www.w3.org/2000/svg" role="img" style="width:100%;height:auto;{FONT}"
+     aria-label="Qué mide el coche, qué no mide y cómo lo estima el sensor virtual">
+  <text x="20" y="40" font-size="12" letter-spacing="1" fill="#2C8A8A">LO QUE EL COCHE YA MIDE</text>
+  <text x="355" y="40" font-size="12" letter-spacing="1" text-anchor="middle" fill="#C56A2D">LO QUE NO SE PUEDE MEDIR</text>
+  <text x="605" y="40" font-size="12" letter-spacing="1" text-anchor="middle" fill="#15181C">SENSOR VIRTUAL (API)</text>
+  <text x="840" y="40" font-size="12" letter-spacing="1" text-anchor="middle" fill="#C56A2D">LO QUE ESTIMA</text>
+  <text x="840" y="58" font-size="10.5" text-anchor="middle" fill="#6B727C">error típico en sesiones no vistas</text>
+  {s}{motor}
+  <path d="M475 228 H515" stroke="#15181C" stroke-width="2.5"/><path d="M509 222 L517 228 L509 234" fill="none" stroke="#15181C" stroke-width="2.5"/>
+  <text x="497" y="248" font-size="10.5" text-anchor="middle" fill="#6B727C">8 señales</text>
+  {pasos}
+  <path d="M690 268 C 715 268, 712 190, 738 190" fill="none" stroke="#C56A2D" stroke-width="2"/>
+  {salidas}
+  <rect x="740" y="312" width="200" height="42" rx="10" fill="#C0392B"/>
+  <text x="840" y="331" font-size="13" font-weight="600" text-anchor="middle" fill="#FFFFFF">Decisión</text>
+  <text x="840" y="347" font-size="11" text-anchor="middle" fill="#FBEBEB">alarma y limitación de potencia</text>
+  <path d="M840 300 V312" stroke="#C0392B" stroke-width="2"/>
 </svg></div>""")
