@@ -252,6 +252,65 @@ with g2:
     G.grafico(fig, 'El error del modelo final en cada zona del motor.', 'Barra alta = zona más difícil de estimar.', 'Lo más difícil es el devanado, no los imanes: H3 solo en parte.')
 
 # --------------------------------------------------------------------------
+# 4. Lo aprendido, recomendaciones y limitaciones (lo mismo que el apartado 10 del notebook)
+# --------------------------------------------------------------------------
+st.subheader("4. Qué hemos aprendido y recomendaciones")
+st.caption("La lectura crítica del proyecto: qué nos llevamos, qué haría falta para usarlo en un coche real y "
+           "dónde están sus límites. Es el resumen del apartado 10 del notebook.")
+
+
+def bloque(etiqueta, titulo, puntos, color, fondo, enlaces):
+    """Tarjeta con una lista de puntos y enlaces a las páginas donde se comprueban."""
+    with st.container(border=True, height="stretch"):
+        lista = "".join(f"<li style='margin-bottom:7px'>{p}</li>" for p in puntos)
+        st.markdown(
+            f"<div style='background:{fondo};border-radius:10px;padding:12px 14px;margin-bottom:6px'>"
+            f"<div style='font-size:.72rem;letter-spacing:.1em;color:{color};font-weight:600'>{etiqueta}</div>"
+            f"<div style='font-size:1.05rem;font-weight:700;margin-top:4px'>{titulo}</div></div>"
+            f"<ul style='font-size:.86rem;color:#4A515B;line-height:1.4;padding-left:20px;margin:6px 0 4px 0'>"
+            f"{lista}</ul>", unsafe_allow_html=True)
+        for pagina, texto in enlaces:
+            st.page_link(pagina, label=texto, icon=":material/arrow_forward:")
+
+
+kb = params * 4 / 1000  # float32: 4 bytes por parámetro
+b1, b2, b3 = st.columns(3)
+with b1:
+    bloque("LO APRENDIDO", "Qué nos llevamos del proyecto", [
+        "<b>Las variables marcan la diferencia.</b> Las medias móviles convierten la inercia térmica en algo "
+        "que el modelo puede aprender; sin ellas, la relación con la temperatura casi desaparece.",
+        "<b>Promediar 5 redes mejora más que ajustar hiperparámetros.</b> Una sola red depende mucho de su "
+        "inicialización; el ensemble la estabiliza.",
+        "<b>Validar por sesiones es imprescindible.</b> Mezclar filas al azar da un error un 40 % menor, "
+        "pero falso: el modelo se examina con instantes casi idénticos a los que ya vio.",
+        "<b>Lineales y árboles se quedan cortos.</b> Los lineales no captan que las pérdidas crecen con I², "
+        "y los árboles no saben extrapolar a sesiones nuevas.",
+    ], AZUL, "#E7F1FB", [("paginas/caracteristicas.py", "Características › Medias móviles"),
+                         ("paginas/evaluacion.py", "Evaluación › Por qué validamos por sesiones")])
+with b2:
+    bloque("RECOMENDACIONES", "Para usarlo en un coche real", [
+        f"<b>Cabe de sobra en el coche:</b> {params:,} parámetros (≈ {kb:.0f} KB) y unos microsegundos por "
+        "estimación; el ordenador del inversor puede ejecutarlo.".replace(",", "."),
+        "<b>Si hiciera falta más ligero:</b> una sola red con las 35 variables más importantes (7 veces menos "
+        "parámetros, algo menos precisa), cuantizar a 8 bits o usar menos ventanas de media.",
+        "<b>Para evitar los errores grandes:</b> guardar la memoria térmica al apagar el coche y arrancar con "
+        f"ella, y aplicar el margen de seguridad de la alarma ({str(mg).replace('.', ',')} K).",
+        "<b>Con muchos coches a la vez:</b> la API guarda la memoria de cada sesión; en producción iría en un "
+        "almacén externo (por ejemplo, Redis) para poder repartir la carga entre varios servidores.",
+    ], VERDE, "#E5F4E4", [("paginas/decisiones.py", "Decisiones › Alarma"),
+                          ("paginas/sensor_vivo.py", "Sensor en vivo")])
+with b3:
+    bloque("LIMITACIONES", "Lo que no podemos asegurar", [
+        "<b>Un solo motor, en banco de pruebas.</b> Para otro motor habría que reentrenar con sus datos de "
+        "ensayo (sigue siendo más barato que diseñar un modelo térmico a mano).",
+        f"<b>El error máximo ({max_err:.0f} K) supera el objetivo de 10 K</b> en momentos concretos: arranques "
+        "con el motor ya caliente y cambios bruscos del refrigerante.",
+        f"<b>El límite de {lim:.0f} °C es de ejemplo.</b> El real depende del tipo de imán del motor.",
+        "<b>La comparación con la literatura es orientativa:</b> las sesiones de test y el submuestreo no son "
+        "exactamente los de los autores.",
+    ], ROJO, "#FBEBEB", [("paginas/evaluacion.py", "Evaluación › Estimación frente a medida")])
+
+# --------------------------------------------------------------------------
 st.markdown(
     f"<div style='background:linear-gradient(90deg,{AZUL},#2C8A8A);color:#fff;border-radius:14px;"
     f"padding:18px 22px;margin-top:10px'><div style='font-size:.75rem;letter-spacing:.1em;opacity:.85'>"

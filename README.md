@@ -17,8 +17,8 @@ Aplicación de analítica industrial que estima en tiempo real la temperatura in
 proyecto_motor/
 ├── README.md                      ← este fichero
 ├── requirements.txt               ← dependencias
-├── data/
-│   ├── measures_v2.csv            ← dataset original (descargar de Kaggle, ver abajo)
+├── data/                          ← ver data/LEEME.md (qué hay en cada fichero)
+│   ├── measures_v2.csv            ← dataset original (incluido; origen en Kaggle, ver abajo)
 │   ├── processed/                 ← lo genera el notebook (parquet para que la app cargue rápido)
 │   └── ejemplos/                  ← viajes sintéticos de ejemplo para subir en «Sensor en vivo»
 ├── motortemp/                     ← código común (lo usan notebook, Streamlit y BentoML)
@@ -45,51 +45,145 @@ proyecto_motor/
 
 ## Datos
 
-* **Dataset:** *Electric Motor Temperature* (Universidad de Paderborn), en Kaggle:
+* **Dataset:** *Electric Motor Temperature*, registrado por el departamento LEA de la Universidad de Paderborn en un banco de pruebas, publicado en Kaggle:
   <https://www.kaggle.com/datasets/wkirgsn/electric-motor-temperature>
-* Descargar `measures_v2.csv` y copiarlo en `data/measures_v2.csv`.
+* **Referencia:** W. Kirchgässner, O. Wallscheid y J. Böcker, *Thermal neural networks: Lumped-parameter thermal modeling with state-space machine learning*, Engineering Applications of Artificial Intelligence 117 (2023) 105537. De ahí salen los resultados publicados con los que nos comparamos.
 * 1,33 M filas a 2 Hz, 69 sesiones, 185 h. Detalle de variables en el notebook (apartado 1.1).
+* **Qué hay en la carpeta `data/`** (dataset, viajes de ejemplo y datos procesados): ver [`data/LEEME.md`](data/LEEME.md).
 
-## Instalación
+### Por qué el dataset no está en el repositorio y cómo obtenerlo
+
+El fichero original, `measures_v2.csv`, **no se sube al repositorio de GitHub** (está excluido en `.gitignore`). Pesa unos **300 MB**: GitHub no admite ficheros de más de 100 MB y, además, no tiene sentido guardar en el control de versiones un fichero tan grande que no cambia y que ya está publicado. Por lo mismo tampoco se sube `data/processed/`, que se genera a partir de él.
+
+Si la carpeta que tienes no trae `data/measures_v2.csv`, hay que descargarlo **antes de ejecutar nada**:
+
+1. Entrar en la página del dataset en Kaggle: <https://www.kaggle.com/datasets/wkirgsn/electric-motor-temperature> (*Electric Motor Temperature*, Universidad de Paderborn). Hace falta iniciar sesión en Kaggle para descargar.
+2. Pulsar **Download**. Se descarga un `.zip`; descomprimirlo.
+3. Copiar el fichero **`measures_v2.csv`** dentro de la carpeta **`data/`** del proyecto, sin cambiarle el nombre. Debe quedar así:
+
+```
+proyecto_motor/
+└── data/
+    ├── LEEME.md
+    ├── ejemplos/
+    └── measures_v2.csv   ← aquí
+```
+
+El `.zip` de Kaggle puede traer otros ficheros (por ejemplo, una versión antigua del dataset): solo hace falta `measures_v2.csv`.
+
+## Cómo ejecutar el proyecto (paso a paso)
+
+Todos los comandos se escriben en una **terminal** (en Windows: *PowerShell* o *Símbolo del sistema*) y **desde la carpeta raíz del proyecto** (`proyecto_motor/`, la que contiene este README), salvo que se indique otra cosa.
+
+Resumen de lo que hay que ejecutar:
+
+| Paso | Qué se ejecuta | Tipo de fichero | ¿Cuándo? |
+|---|---|---|---|
+| 0 | `requirements.txt` con `pip install` | Lista de librerías | Una sola vez |
+| 1 | `preparar_datos.py` y `guardar_modelo_bentoml.py` **(opción rápida)** o el notebook `notebooks/01_documentacion_y_modelado.ipynb` **(opción completa)** | Scripts de Python / notebook de Jupyter | Una sola vez |
+| 2 | `service.py` con `bentoml serve` | Servicio BentoML (API) | Cada vez que se use la app · terminal 1 |
+| 3 | `app/app.py` con `streamlit run` | Aplicación Streamlit | Cada vez que se use la app · terminal 2 |
+
+### Paso 0 · Instalar las librerías (una sola vez)
+
+Hace falta **Python 3.13** (probado con scikit-learn 1.9.1, Streamlit 1.68 y BentoML 1.4.40). Se crea un entorno virtual para no mezclar estas librerías con las del ordenador:
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
+```
+
+Activar el entorno (en la terminal aparecerá `(.venv)` al principio de la línea):
+
+```bash
+# Windows (PowerShell):
+.venv\Scripts\Activate.ps1
+# Windows (Símbolo del sistema):
+.venv\Scripts\activate.bat
+# macOS / Linux:
+source .venv/bin/activate
+```
+
+Instalar todo lo necesario:
+
+```bash
 pip install -r requirements.txt
 ```
 
-Probado con Python 3.13, scikit-learn 1.9.1, Streamlit 1.68 y BentoML 1.4.40. **La versión de scikit-learn debe coincidir** con la que generó el modelo guardado; si se cambia, basta con volver a ejecutar el notebook.
+> **Importante:** la versión de scikit-learn está fijada (`1.9.1`) porque el modelo guardado depende de ella. No hay que actualizarla.
 
-## Ejecución (en este orden)
+### Paso 1 · Preparar los datos y el modelo (una sola vez)
 
-**1. Notebook** (solo la primera vez, ~15 min en un portátil de 2 núcleos). Genera los datos procesados, los resultados, el modelo final y lo registra en BentoML:
+Hay dos opciones. **Basta con una de las dos:** las dos dejan el proyecto exactamente igual de listo para los pasos 2 y 3.
+
+**¿Por qué hay dos?** La app y la API necesitan tres cosas: los datos procesados (`data/processed/`), el modelo entrenado con sus resultados (`artifacts/`) y el modelo registrado en BentoML. El notebook es el que lo genera todo, porque es donde se hace y se documenta el trabajo completo (limpieza, entrenamiento de todos los modelos, evaluación…), pero tarda unos 15 minutos. Como el modelo y los resultados ya van entrenados y guardados en `artifacts/`, los dos scripts de la opción A son un **atajo**: hacen solo lo que falta (preparar los datos y registrar el modelo) sin repetir el entrenamiento.
+
+| | Opción A · dos scripts | Opción B · notebook |
+|---|---|---|
+| Para qué sirve | Usar la app y la API cuanto antes | Comprobar que todo el proyecto se reproduce desde cero |
+| `data/processed/` | La crea `preparar_datos.py` | La crea el notebook |
+| `artifacts/` (modelo y resultados) | Usa la que ya va en la entrega | La vuelve a generar entrenando todos los modelos |
+| Registro del modelo en BentoML | `guardar_modelo_bentoml.py` | La última celda del notebook (llama a ese mismo script) |
+| Tiempo | Un par de minutos | ~15 minutos |
+
+Si se usa la opción B, alguna cifra puede variar en los últimos decimales respecto a la entrega: las redes neuronales no dan exactamente el mismo resultado en ordenadores distintos, aunque las semillas sean fijas. Las conclusiones no cambian.
+
+**Opción A · rápida (recomendada, unos minutos).** La entrega ya incluye el notebook ejecutado y el modelo final entrenado en `artifacts/`, así que no hace falta reentrenar nada. Solo hay que ejecutar dos scripts:
+
+```bash
+python preparar_datos.py
+python guardar_modelo_bentoml.py
+```
+
+* `preparar_datos.py` lee `data/measures_v2.csv` y crea la carpeta `data/processed/` con los datos que usa la app (puede tardar un par de minutos).
+* `guardar_modelo_bentoml.py` registra el modelo de `artifacts/mejor_modelo.joblib` en el almacén local de BentoML, que es de donde lo carga la API. Al terminar muestra `Modelo registrado en BentoML: sensor_virtual_motor:...`.
+
+**Opción B · completa (~15 min en un portátil de 2 núcleos).** Reejecuta el notebook entero: limpia los datos, entrena y compara todos los modelos, guarda los resultados y el modelo final, y lo registra en BentoML (hace lo mismo que la opción A y además reentrena). Desde la carpeta `notebooks/`:
 
 ```bash
 cd notebooks
-jupyter nbconvert --to notebook --execute --inplace 01_documentacion_y_modelado.ipynb
-# o abrirlo con Jupyter / VS Code y ejecutar todas las celdas
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=-1 01_documentacion_y_modelado.ipynb
 cd ..
 ```
 
-> **Atajo sin reentrenar.** El zip ya incluye el notebook ejecutado y la carpeta `artifacts/` (modelo y resultados). Para arrancar la app sin ejecutar el notebook basta con:
-> ```bash
-> python preparar_datos.py          # crea data/processed/ (unos segundos)
-> python guardar_modelo_bentoml.py  # registra el modelo en el almacén local de BentoML
-> ```
+También se puede abrir `notebooks/01_documentacion_y_modelado.ipynb` con Jupyter o VS Code (eligiendo el Python del entorno `.venv`) y pulsar *Ejecutar todo*.
 
-**2. API de BentoML** (terminal 1, desde la carpeta raíz):
+### Paso 2 · Arrancar la API del modelo (terminal 1)
 
 ```bash
 bentoml serve service:SensorVirtual --port 3000
 ```
 
-Documentación interactiva (Swagger) en <http://localhost:3000>.
+* Ejecuta el servicio definido en `service.py`. Cuando aparece un mensaje de que el servidor está escuchando en `http://localhost:3000`, ya está lista.
+* En <http://localhost:3000> se puede ver la documentación interactiva de la API (Swagger).
+* **Hay que dejar esta terminal abierta** mientras se use la app. Para pararla: `Ctrl + C`.
 
-**3. Aplicación Streamlit** (terminal 2, desde la carpeta raíz):
+### Paso 3 · Arrancar la aplicación Streamlit (terminal 2)
+
+Abrir **otra terminal**, ir a la carpeta raíz del proyecto y **volver a activar el entorno virtual** (cada terminal nueva empieza sin él, ver paso 0). Después:
 
 ```bash
 streamlit run app/app.py
 ```
+
+* Se abre sola en el navegador, en <http://localhost:8501>.
+* Hay que lanzarlo desde la carpeta raíz para que cargue también el tema visual (`.streamlit/config.toml`).
+* Si la API del paso 2 no está arrancada, todas las páginas funcionan salvo *Sensor en vivo*, que es la única que la usa.
+* Para pararla: `Ctrl + C` en esa terminal.
+
+**La próxima vez** solo hacen falta los pasos 2 y 3 (con el entorno activado en cada terminal).
+
+### Problemas frecuentes
+
+| Síntoma | Causa | Solución |
+|---|---|---|
+| `bentoml`, `streamlit` o `jupyter` «no se reconoce como comando» | El entorno virtual no está activado en esa terminal | Activarlo (paso 0) en **cada** terminal |
+| PowerShell no deja activar el entorno («la ejecución de scripts está deshabilitada») | Política de seguridad de Windows | Ejecutar una vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, o usar el *Símbolo del sistema* con `activate.bat` |
+| `bentoml serve` dice que no encuentra el modelo `sensor_virtual_motor` | No se ha registrado el modelo | Ejecutar `python guardar_modelo_bentoml.py` (paso 1) |
+| Error al cargar el modelo o aviso de versiones de scikit-learn | Versión de scikit-learn distinta de 1.9.1 | `pip install scikit-learn==1.9.1`, o reentrenar con la opción B |
+| `No se encuentra data/measures_v2.csv` | Falta el dataset | Descargarlo de Kaggle (ver *Datos*) y copiarlo en `data/` |
+| *Sensor en vivo* dice que la API no responde | La API del paso 2 no está arrancada o se cerró su terminal | Arrancarla (paso 2) y recargar la página |
+| `bentoml serve` dice que el puerto 3000 está ocupado | Otro programa usa ese puerto | Usar `--port 3001` y escribir `http://localhost:3001` en la barra lateral de *Sensor en vivo* («Dirección de la API del modelo») |
+| La primera vez una página tarda en abrir | La app carga y guarda en caché los datos | Esperar unos segundos; las siguientes veces es inmediato |
 
 ## Resultados principales
 

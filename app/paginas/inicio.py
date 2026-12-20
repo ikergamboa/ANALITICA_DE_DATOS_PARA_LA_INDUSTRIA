@@ -54,6 +54,17 @@ def banda(i, grupo):
             f"<div style='font-size:1rem;font-weight:600'>{txt}</div></div></div>")
 
 
+def boton_ir(fichero, etiqueta, icono, color, clave):
+    """Acceso directo con aspecto de botón que lleva a otra página. Se pinta del mismo color que el número y
+    la banda de su etapa (Análisis, Modelos, Despliegue, Cierre) para que se vea a qué grupo pertenece."""
+    with st.container(key=f"ir_{clave}"):
+        st.markdown(f"<style>.st-key-ir_{clave} button{{background:{color};border-color:{color};color:#fff}}"
+                    f".st-key-ir_{clave} button:hover{{filter:brightness(1.12);border-color:{color};color:#fff}}"
+                    f"</style>", unsafe_allow_html=True)
+        if st.button(etiqueta, icon=icono, type="primary", width="stretch", key=f"boton_{clave}"):
+            st.switch_page(fichero)
+
+
 def tarjeta(n, grupo, fichero, titulo, icono, para, apartados, api):
     color = GRUPOS[grupo][0]
     filas = "".join(
@@ -73,7 +84,8 @@ def tarjeta(n, grupo, fichero, titulo, icono, para, apartados, api):
             + ("<div style='font-size:.75rem;color:#2C8A8A;margin-top:6px'>● necesita la API de BentoML</div>"
                if api else ""),
             unsafe_allow_html=True)
-        st.page_link(fichero, label=f"Ir a {titulo.split(' (')[0].split(':')[0]}", icon=icono)
+    # El acceso directo va fuera del recuadro: como los recuadros de una fila miden lo mismo, quedan alineados
+    boton_ir(fichero, f"Ir a {titulo.split(' (')[0].split(':')[0]}", icono, color, f"pag{n}")
 
 
 st.subheader("Recorrido por la aplicación")
@@ -91,16 +103,18 @@ for g in ("Análisis", "Modelos"):
             tarjeta(n, *pag)
     if len(por_grupo[g]) < 3:  # hueco libre de la etapa de análisis: los objetivos y el estado de la API
         with cols[2].container(border=True, height="stretch"):
-            st.markdown("<div style='font-size:.72rem;letter-spacing:.08em;color:#6B727C'>OBJETIVOS FIJADOS</div>",
-                        unsafe_allow_html=True)
+            st.markdown(f"<div style='font-size:.72rem;letter-spacing:.08em;font-weight:700;color:{GRUPOS['Cierre'][0]}'>"
+                        "OBJETIVOS FIJADOS</div>", unsafe_allow_html=True)
             st.markdown(f"- MSE medio < **{C.OBJETIVO_MINIMO_MSE} K²**\n- Acercarse a **{C.OBJETIVO_META_MSE:.0f} K²**"
                         f"\n- Error máximo < **{C.OBJETIVO_MAX_ERR:.0f} K**\n- Validar con **sesiones no vistas**")
-            st.page_link("paginas/conclusiones.py", label="Ver si se cumplen, uno a uno", icon=":material/flag:")
             info, err = U.api_status()
             if info:
                 st.success(f"API conectada · **{info['modelo']}**")
             else:
                 st.info("API de BentoML no arrancada: `bentoml serve service:SensorVirtual --port 3000`")
+        with cols[2]:
+            boton_ir("paginas/conclusiones.py", "Ver si se cumplen, uno a uno", ":material/flag:",
+                     GRUPOS["Cierre"][0], "objetivos")
 
 cols = st.columns(2)
 for col, g in zip(cols, ("Despliegue", "Cierre")):

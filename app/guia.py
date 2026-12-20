@@ -111,6 +111,8 @@ PAGINAS = {
              "saber qué objetivos se cumplen"),
             ("Hipótesis", "H1, H2 y H3 con los gráficos que las contrastan",
              "ver qué hipótesis se confirman"),
+            ("Aprendido y recomendaciones", "lo que nos llevamos, qué haría falta para un coche real y los límites",
+             "tener la lectura crítica del proyecto"),
         ]),
 }
 
