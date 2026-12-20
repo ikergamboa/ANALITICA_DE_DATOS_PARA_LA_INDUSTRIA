@@ -30,7 +30,7 @@ except ImportError:  # pragma: no cover
 DESCRIPTIONS = {
     "Regresión lineal": "Suma ponderada de las variables. Referencia del benchmark (OLS + EWMA).",
     "Ridge": "Regresión lineal con penalización L2: más estable con variables correlacionadas.",
-    "PCA + Ridge": "Reduce las variables a unas pocas componentes principales y aplica Ridge.",
+    "PCA + Ridge": "Reduce las variables a unos pocos componentes principales y aplica Ridge.",
     "Random Forest": "Media de muchos árboles de decisión entrenados con muestras distintas.",
     "LightGBM": "Boosting de árboles: cada árbol corrige los errores de los anteriores.",
     "Red neuronal (MLP)": "Perceptrón multicapa: capas de neuronas que captan relaciones no lineales.",

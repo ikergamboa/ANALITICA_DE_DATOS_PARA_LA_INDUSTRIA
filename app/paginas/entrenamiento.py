@@ -56,11 +56,13 @@ with st.form("config"):
         e1, e2, e3 = st.columns(3)
         with e1:
             st.markdown("**Modelos**")
+            st.markdown(S.descripcion_html("Los algoritmos que se van a entrenar como sensor virtual. Eliges varios para comparar cuál estima mejor la temperatura y cuánto tarda cada uno.", U.COPPER), unsafe_allow_html=True)
             for n in M.available_models():
                 st.markdown(f"<div style='font-size:.82rem;margin-bottom:6px'><b style='color:{U.COPPER}'>{n}</b> · "
                             f"{S.MODELOS[n]}</div>", unsafe_allow_html=True)
         with e2:
             st.markdown("**Variables de entrada**")
+            st.markdown(S.descripcion_html("Qué información recibe el modelo para estimar la temperatura. Las eliges para ver cuánto aporta cada grupo, sobre todo las medias móviles (la memoria térmica).", U.BLUE), unsafe_allow_html=True)
             for n, txt in [
                 ("Señales instantáneas (8)", "los valores medidos en ese instante (tensiones, corrientes, velocidad, "
                  "par, refrigerante y ambiente). No tienen memoria: por sí solas explican mal la temperatura."),
@@ -75,9 +77,12 @@ with st.form("config"):
                             f"{txt}</div>", unsafe_allow_html=True)
         with e3:
             st.markdown("**Temperaturas a estimar**")
+            st.markdown(S.descripcion_html("Las zonas del motor que el modelo tiene que aprender a estimar. Eliges cuáles entrenar; menos zonas = entrenamiento más rápido.", U.INK), unsafe_allow_html=True)
             for t in C.TARGETS:
                 st.markdown(f"<div style='font-size:.82rem;margin-bottom:6px'><b style='color:{U.COLORES_T[t]}'>"
                             f"{U.label(t)}</b> · {S.TEMPERATURAS[t]}</div>", unsafe_allow_html=True)
+        # El mismo aire abajo que arriba
+        st.markdown(f"<div style='height:{S.ESPACIO_FINAL}'></div>", unsafe_allow_html=True)
 
     with st.expander("Hiperparámetros", expanded=False):
         h1, h2, h3 = st.columns(3)
@@ -210,8 +215,10 @@ c1, c2, c3 = st.columns(3)
 sp = c1.selectbox("Sesión de test", ult["test_prof"])
 tg = S.elegir(c2, "Temperatura", ult["targets"], key="ent_res_tg")
 mods = S.elegir_varios(c3, "Modelos", list(ult["preds"]), key="ent_res_mods", fmt=S.fmt_modelo)
-S.explicar(S.grupo("Temperatura", ult["targets"], S.TEMPERATURAS, tg),
-           S.grupo("Modelos", list(ult["preds"]), S.MODELOS, mods, fmt=S.fmt_modelo, color=U.COPPER))
+S.explicar(S.grupo("Temperatura", ult["targets"], S.TEMPERATURAS, tg,
+                   descripcion="La zona del motor de la que quieres ver los resultados del entrenamiento que acabas de lanzar."),
+           S.grupo("Modelos", list(ult["preds"]), S.MODELOS, mods, fmt=S.fmt_modelo, color=U.COPPER,
+                   descripcion="Los modelos recién entrenados que quieres dibujar. Elige varios para comparar cuál sigue mejor a la temperatura real."))
 if tg is None or not mods:
     S.falta(f"una temperatura y al menos un modelo (el mejor de este experimento es {mejor})")
     tg = None

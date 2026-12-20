@@ -46,7 +46,7 @@ MODELOS = {
                         "fácil de interpretar, pero no capta relaciones no lineales.",
     "Ridge": "Regresión lineal con penalización L2. Más estable cuando hay muchas variables correlacionadas; "
              "resultados muy parecidos a la lineal.",
-    "PCA + Ridge": "Comprime las variables en pocas componentes principales y aplica Ridge. Más ligero, pero "
+    "PCA + Ridge": "Comprime las variables en pocos componentes principales y aplica Ridge. Más ligero, pero "
                    "pierde información útil: es el que peor predice.",
     "Random Forest": "Media de muchos árboles de decisión. Capta no linealidades, pero no sabe extrapolar a "
                      "situaciones que no ha visto y ocupa mucho.",
@@ -55,9 +55,9 @@ MODELOS = {
     "Red neuronal (MLP)": "Perceptrón multicapa: capas de neuronas que captan relaciones no lineales. Es la "
                           "familia que mejor funciona en este problema.",
     "MLP optimizada": "La red neuronal con los hiperparámetros ajustados con HalvingRandomSearchCV.",
-    "Ensemble 5 MLP": "Media de 5 redes optimizadas con distinta inicialización, entrenada solo con "
+    "Ensemble 5 MLP": "Media de 5 redes optimizadas, cada una con una inicialización distinta, entrenadas solo con los datos de "
                       "entrenamiento. Promediar estabiliza el resultado.",
-    "Ensemble 5 MLP (final)": "El modelo final: el ensemble de 5 redes reentrenado con entrenamiento + "
+    "Ensemble 5 MLP (final)": "El modelo final: el ensemble de 5 redes reentrenado con los datos de entrenamiento y de "
                               "validación. Es el que está desplegado en la API.",
 }
 
@@ -79,14 +79,27 @@ def elegir_varios(cont, label, opciones, key=None, fmt=U.label, help=None):
                             format_func=fmt, help=help)
 
 
-def grupo(selector, opciones, textos, elegidas=None, fmt=U.label, color=U.BLUE):
-    """Un grupo de la explicación: las opciones de un selector (o de varios que comparten opciones)."""
+def grupo(selector, opciones, textos, elegidas=None, fmt=U.label, color=U.BLUE, descripcion=None):
+    """Un grupo de la explicación: las opciones de un selector (o de varios que comparten opciones).
+
+    `descripcion`: qué es ese selector y para qué lo elegimos; se muestra bajo su nombre.
+    """
     if elegidas is None:
         elegidas = []
     elif not isinstance(elegidas, (list, tuple, set)):
         elegidas = [elegidas]
-    return dict(selector=selector, opciones=opciones, textos=textos, fmt=fmt, color=color,
+    return dict(selector=selector, opciones=opciones, textos=textos, fmt=fmt, color=color, descripcion=descripcion,
                 elegidas=[e for e in elegidas if e is not None])
+
+
+def descripcion_html(texto: str, color: str) -> str:
+    """Recuadro «Qué es y para qué lo eliges» que va bajo el nombre de cada selector."""
+    return (f"<div style='background:{color}0D;border-left:3px solid {color};border-radius:6px;"
+            f"padding:6px 10px;margin:0 0 10px 0;font-size:.82rem;line-height:1.4;color:#2B3038'>"
+            f"<b>Qué es y para qué lo eliges:</b> {texto}</div>")
+
+
+ESPACIO_FINAL = "1rem"  # aire bajo el último bloque de «¿Qué significa cada opción?»
 
 
 def explicar(*grupos, titulo="¿Qué significa cada opción?", columnas=4):
@@ -104,8 +117,10 @@ def explicar(*grupos, titulo="¿Qué significa cada opción?", columnas=4):
                  f"<span style='background:{color};color:#fff;border-radius:6px;padding:3px 10px;font-size:.8rem;"
                  f"font-weight:700'>{g['selector']}</span>"
                  f"<span style='font-size:.78rem;color:#6B727C'>{len(g['opciones'])} opciones"
-                 f"{' · ' + str(n_sel) + ' elegida' + ('s' if n_sel != 1 else '') if n_sel else ''}</span></div>"
-                 f"<div style='display:grid;grid-template-columns:repeat({columnas},minmax(0,1fr));gap:8px'>")
+                 f"{' · ' + str(n_sel) + ' elegida' + ('s' if n_sel != 1 else '') if n_sel else ''}</span></div>")
+        if g.get("descripcion"):  # qué es este selector y para qué lo elegimos
+            html += descripcion_html(g["descripcion"], color)
+        html += (f"<div style='display:grid;grid-template-columns:repeat({columnas},minmax(0,1fr));gap:8px'>")
         for op in g["opciones"]:
             sel = op in g["elegidas"]
             html += (
@@ -117,7 +132,8 @@ def explicar(*grupos, titulo="¿Qué significa cada opción?", columnas=4):
         html += "</div>"
     with st.expander(titulo + ("" if hay_eleccion else " · aún no has elegido nada"), expanded=False,
                      icon=":material/help:"):
-        st.markdown(html, unsafe_allow_html=True)
+        # El mismo aire abajo que arriba: sin este margen, las últimas tarjetas quedan pegadas al borde
+        st.markdown(f"<div style='padding-bottom:{ESPACIO_FINAL}'>{html}</div>", unsafe_allow_html=True)
 
 
 def falta(que: str):

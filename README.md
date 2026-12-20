@@ -19,7 +19,8 @@ proyecto_motor/
 ├── requirements.txt               ← dependencias
 ├── data/
 │   ├── measures_v2.csv            ← dataset original (descargar de Kaggle, ver abajo)
-│   └── processed/                 ← lo genera el notebook (parquet para que la app cargue rápido)
+│   ├── processed/                 ← lo genera el notebook (parquet para que la app cargue rápido)
+│   └── ejemplos/                  ← viajes sintéticos de ejemplo para subir en «Sensor en vivo»
 ├── motortemp/                     ← código común (lo usan notebook, Streamlit y BentoML)
 │   ├── config.py                  ← variables, ventanas, partición, objetivos y benchmark
 │   ├── features.py                ← limpieza, variables derivadas, EWMA (lote y streaming), métricas
@@ -35,6 +36,10 @@ proyecto_motor/
 └── app/
     ├── app.py                     ← punto de entrada de Streamlit (navegación)
     ├── utils.py                   ← carga de datos con caché, estilo y cliente de la API
+    ├── guia.py                    ← guías de cada página y explicaciones de los gráficos
+    ├── selectores.py              ← selectores y desplegables «¿Qué significa cada opción?»
+    ├── visuales.py                ← dibujos animados: coche, cuadro de mandos, carrera de dos coches
+    ├── sinteticos.py              ← viajes sintéticos y modelo térmico físico simple (para comparar)
     └── paginas/                   ← una página por fichero
 ```
 
@@ -110,8 +115,8 @@ Evaluación en 3 sesiones de test (60, 62 y 74) que no se usaron para ninguna de
 | Ingeniería de características | Efecto de la ventana EWMA, ventana óptima por temperatura, información mutua, importancia por permutación, PCA interactivo |
 | Entrenar y comparar | Selección de modelos, variables, ventanas, hiperparámetros y sesiones de test; métricas, comparación con el benchmark, gráficos de predicción y error, historial de experimentos |
 | Evaluación y benchmark | Resultados del notebook, comparativa con la literatura, demostración de la fuga de datos, predicción frente a medida |
-| Decisiones: alarma térmica | Límite y margen de seguridad, matriz de confusión, ROC, margen necesario por modelo y recomendación |
-| Sensor en vivo (BentoML) | Simulador de punto de operación, subida de CSV y reproducción de una sesión en tiempo real contra la API |
+| Decisiones: alarma térmica | Límite y margen de seguridad, matriz de confusión, ROC, margen necesario por modelo, dos coches con distinto modelo en el mismo viaje y mapa de operación segura |
+| Sensor en vivo (BentoML) | Simulador de punto de operación; subida de CSV con un viaje real, viajes sintéticos (con o sin temperaturas) o un fichero propio; reproducción de una sesión en tiempo real contra la API; documentación de la API |
 
 ## API (BentoML)
 
@@ -139,6 +144,7 @@ El proyecto se apoya sobre todo en los laboratorios 1–10 (pandas, seaborn, PCA
 * **`permutation_importance`** y **`mutual_info_regression`**: relevancia de variables independiente del modelo.
 * **Medias móviles exponenciales recursivas** con un estado en streaming (`EWMAState`) para el modo tiempo real.
 * **`st.navigation`** de Streamlit para la aplicación multipágina.
+* **Viajes sintéticos** (`app/sinteticos.py`): conducción inventada por escenarios, con tensiones y corrientes tomadas de los datos reales, y temperaturas opcionales calculadas con un **modelo térmico físico sencillo** (enfriamiento de Newton con fuentes de calor, ajustado por mínimos cuadrados) creado para comparar con la API en viajes que no están en el dataset.
 
 ## Ordenadores modestos
 

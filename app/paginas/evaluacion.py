@@ -12,7 +12,8 @@ from utils import C
 
 U.page_header("Evaluación", "Evaluación y comparativa con la literatura",
               "Resultados del estudio completo del notebook (más datos y búsqueda de hiperparámetros que el panel "
-              "interactivo). Todas las métricas son sobre las sesiones de test, que ningún modelo vio al entrenar.")
+              "interactivo). Salvo las columnas marcadas como «val» (validación), las métricas son sobre las sesiones de "
+              "test, que ningún modelo vio al entrenar.")
 G.mostrar_guia("paginas/evaluacion.py")
 
 res = U.load_results()
@@ -47,8 +48,8 @@ for col, (titulo, texto, color) in zip((m1, m2, m3), [
      "peligrosos para el motor. Es además la métrica del benchmark publicado, lo que permite compararnos. "
      "El RMSE es su raíz y se lee en °C.", U.COPPER),
     ("Error máximo · el peor caso",
-     "Una media puede ser buena y esconder un instante muy malo. Para proteger un motor <b>basta un solo momento "
-     "sin detectar</b>, por eso fijamos también un objetivo de error máximo (< 10 K).", U.RED),
+     "Una media puede ser buena y esconder un instante muy malo. Para dañar un motor <b>basta un solo momento de "
+     "sobrecalentamiento sin detectar</b>, por eso fijamos también un objetivo de error máximo (< 10 K).", U.RED),
     ("Detección y falsas alarmas · la decisión",
      "En la alarma, no detectar un exceso (falso negativo) puede dañar el motor; una falsa alarma solo quita "
      "potencia un rato. Por eso se exige <b>detectar el 99 % de los excesos</b> y se mide cuánto tiempo se "
@@ -85,6 +86,10 @@ U.nota("Comparación orientativa: los autores usan otra partición de test y otr
 st.subheader("Los seis modelos de partida")
 c1, c2 = st.columns([3, 2])
 with c1:
+    # Mismo esquema que el mapa de calor de al lado (título → lectura rápida → contenido) para que queden alineados
+    G.titulo_grafico("Métricas de los seis modelos")
+    G.leer('Las métricas de cada modelo de partida en test (la columna «MSE val» es en validación).', 'Una fila por modelo; la celda resaltada es el menor MSE de test.',
+           'Compara de un vistazo qué modelo de partida se equivoca menos.', vertical=True, separar=False)
     st.dataframe(tabla.drop(columns=[f"MSE {t}" for t in C.TARGETS]).style.format(precision=3)
                  .highlight_min(subset=["MSE (K²)"], color="#E9C9AE"), width="stretch")
 with c2:
@@ -105,13 +110,14 @@ with st.expander("Cómo se eligió el modelo final (en validación)"):
 st.subheader("Por qué validamos por sesiones")
 fuga = res["fuga_datos"]
 d = pd.DataFrame([{"validación": k, "MSE (K²)": np.mean(v), "desv": np.std(v)} for k, v in fuga.items()])
-c1, c2 = st.columns([2, 3])
+c1, c2 = st.columns([2, 1])  # el gráfico ocupa dos tercios; la explicación, uno
 with c1:
     fig = px.bar(d, x="validación", y="MSE (K²)", error_y="desv", color="validación",
                  color_discrete_sequence=[U.GREY, U.COPPER])
     fig.update_layout(height=320, showlegend=False, xaxis_title="", title="Mismo modelo (Ridge), dos validaciones")
     G.grafico(fig, 'El error del mismo modelo validado de dos formas.', 'Gris: filas al azar; cobre: sesiones enteras. La raya es la variación entre pliegues.', 'Mezclar filas da un error engañosamente bajo: hay que validar por sesiones.')
 with c2:
+    G.titulo_grafico("Qué pasa al mezclar filas")  # alineado con el título del gráfico de la izquierda
     U.nota("Si se mezclan filas al azar, el modelo «aprende» el segundo 100 y se le examina con el segundo 102 de la "
            "misma sesión, casi idéntico: el error parece mucho menor de lo que es. Separando sesiones enteras "
            "medimos lo que pasaría en un coche nuevo. Por eso todo el proyecto valida con <b>GroupKFold</b> y "
@@ -124,8 +130,10 @@ c1, c2, c3 = st.columns(3)
 ses = c1.selectbox("Sesión", sorted(pred[C.SESSION].unique()))
 mod = S.elegir(c2, "Modelo", modelos, key="eval_mod", fmt=S.fmt_modelo)
 tgs = S.elegir_varios(c3, "Temperaturas", C.TARGETS, key="eval_tgs")
-S.explicar(S.grupo("Modelo", modelos, S.MODELOS, mod, fmt=S.fmt_modelo, color=U.COPPER),
-           S.grupo("Temperaturas", C.TARGETS, S.TEMPERATURAS, tgs))
+S.explicar(S.grupo("Modelo", modelos, S.MODELOS, mod, fmt=S.fmt_modelo, color=U.COPPER,
+                   descripcion="El modelo cuya estimación se dibuja sobre la medida real en las sesiones de test, que el modelo no vio al entrenar. Sirve para ver cómo funcionaría en un coche nuevo."),
+           S.grupo("Temperaturas", C.TARGETS, S.TEMPERATURAS, tgs,
+                   descripcion="Las zonas del motor que quieres ver. Sirve para comprobar en qué zonas acierta el modelo y en cuáles se equivoca más."))
 if mod is None or not tgs:
     S.falta(f"un modelo y al menos una temperatura (el modelo desplegado es «{final}»)")
 else:
@@ -148,5 +156,5 @@ else:
                       color_discrete_sequence=[U.COLORES_T[tg] for tg in tgs],
                       labels={"value": "error (K)", "variable": ""})
         fig.add_hrect(y0=-C.OBJETIVO_MAX_ERR, y1=C.OBJETIVO_MAX_ERR, fillcolor="#E9C9AE", opacity=0.15, line_width=0)
-        fig.update_layout(height=300, title="Error a lo largo de la sesión (banda: ±10 K; en la sesión 74 se sale)")
+        fig.update_layout(height=300, title="Error a lo largo de la sesión (banda: ±10 K)")
         G.grafico(fig, 'El error de cada zona a lo largo de la sesión.', 'La banda sombreada es ±10 K; lo que se sale incumple el objetivo.', 'Los errores grandes son puntuales: en la sesión 74, al arrancar en caliente.')

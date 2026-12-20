@@ -38,10 +38,14 @@ paginas = {
 nav = st.navigation(paginas)
 
 with st.sidebar:
-    st.caption("API de BentoML")
-    st.session_state["api_url"] = st.text_input(
-        "URL del servicio", value=st.session_state.get("api_url", "http://localhost:3000"),
-        label_visibility="collapsed")
+    # La dirección de la API solo hace falta en «Sensor en vivo», que es la única página que la usa
+    if nav.title == "Sensor en vivo (BentoML)":
+        st.session_state["api_url"] = st.text_input(
+            "Dirección de la API del modelo", value=st.session_state.get("api_url", "http://localhost:3000"),
+            help="El modelo final no se ejecuta dentro de esta app: lo sirve aparte una API hecha con BentoML "
+                 "(`service.py`, se arranca con `bentoml serve service:SensorVirtual --port 3000`). Esta es la "
+                 "dirección a la que la app le pide las predicciones. `localhost:3000` significa «en este mismo "
+                 "ordenador, en el puerto 3000». Cámbiala solo si la API está en otro ordenador o en otro puerto.")
     st.caption("Analítica de Datos para la Industria · 2026/27\n\nIñigo Zubiaguirre · Ander Ormazabal · Iker Gamboa")
 
 nav.run()

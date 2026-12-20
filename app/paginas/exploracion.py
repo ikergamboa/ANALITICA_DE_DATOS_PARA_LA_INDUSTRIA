@@ -103,9 +103,12 @@ with tab_ses:
         fig.update_xaxes(title_text="minutos", row=2, col=1, rangeslider=dict(visible=True, thickness=0.05))
         fig.update_yaxes(title_text="°C", row=2, col=1)
         G.grafico(fig, 'Arriba, las entradas elegidas; abajo, las temperaturas, el refrigerante y el ambiente.', 'Arrastra la barra de abajo para hacer zoom en un tramo de la sesión.', 'La temperatura sube y baja con retraso respecto a la carga: es la inercia térmica.')
-    S.explicar(S.grupo("Panel superior (entradas)", C.INPUTS, S.VARIABLES, arriba),
+    S.explicar(S.grupo("Panel superior (entradas)", C.INPUTS, S.VARIABLES, arriba,
+                       descripcion="Las medidas que llegan del coche (tensiones, corrientes, velocidad, par…): las "
+                       "entradas del modelo. Las eliges para ver cómo cambian a lo largo de la sesión."),
                S.grupo("Panel inferior (temperaturas)", C.TARGETS + ["coolant", "ambient"], S.VARIABLES, abajo,
-                       color=U.COPPER))
+                       color=U.COPPER, descripcion="Las temperaturas medidas en el banco, más el refrigerante y el "
+                       "ambiente. Las eliges para compararlas con las entradas y ver que reaccionan mucho más despacio."))
     U.nota("Fíjate en la diferencia de escalas de tiempo: la velocidad y el par cambian en segundos, "
            "mientras que las temperaturas tardan decenas de minutos en subir y aún más en bajar. "
            "Esa <b>inercia térmica</b> es la razón de la ingeniería de características.")
@@ -125,7 +128,8 @@ with tab_dist:
         grupo = c2.radio("Comparar", ["Todo el dataset", "Entrenamiento vs test", "Por rango de refrigerante"],
                          horizontal=False)
         bins = c3.slider("Nº de intervalos", 20, 150, 60)
-        S.explicar(S.grupo("Variable", raw_cols, S.VARIABLES, var))
+        S.explicar(S.grupo("Variable", raw_cols, S.VARIABLES, var,
+                   descripcion="La medida cuyo reparto de valores quieres ver en el histograma. Sirve para ver sus valores habituales, los raros y si cambia entre entrenamiento y test."))
     if vista in (None, "Distribuciones") and var is None:
         S.falta("una variable")
     elif vista in (None, "Distribuciones"):
@@ -180,7 +184,8 @@ with tab_corr:
             G.grafico(fig, 'La correlación entre cada par de variables elegidas.', 'Rojo = suben juntas; azul = una sube y otra baja; cerca de 0 = sin relación.', 'Las temperaturas se parecen entre sí; con los valores instantáneos la relación es más débil.')
         else:
             S.falta("al menos dos variables")
-    S.explicar(S.grupo("Variables", raw_cols + ["i_s", "u_s", "S_el", "P_el", "S_x_w"], S.VARIABLES, incluir))
+    S.explicar(S.grupo("Variables", raw_cols + ["i_s", "u_s", "S_el", "P_el", "S_x_w"], S.VARIABLES, incluir,
+                   descripcion="Las medidas que entran en la matriz de correlación. Sirve para ver qué variables se mueven juntas y cuáles dan información repetida."))
     st.markdown("##### Diagrama de dispersión")
     c1, c2, c3 = st.columns(3)
     x = S.elegir(c1, "Eje X", raw_cols, key="disp_x")
@@ -195,9 +200,12 @@ with tab_corr:
         fig.update_traces(marker=dict(size=3))
         fig.update_layout(height=450)
         G.grafico(fig, 'Cada punto es un instante: su valor en el eje X frente al del eje Y.', 'Una nube alargada indica relación; el color añade una tercera variable.', 'Relaciones no lineales que la correlación no capta.')
-    S.explicar(S.grupo("Eje X", raw_cols, S.VARIABLES, x),
-               S.grupo("Eje Y", raw_cols, S.VARIABLES, y, color=U.COPPER),
-               S.grupo("Color", raw_cols, S.VARIABLES, col, color="#2C8A8A"))
+    S.explicar(S.grupo("Eje X", raw_cols, S.VARIABLES, x,
+                   descripcion="La variable del eje horizontal del diagrama de dispersión."),
+               S.grupo("Eje Y", raw_cols, S.VARIABLES, y, color=U.COPPER,
+                   descripcion="La variable del eje vertical. Junto con el eje X, sirve para ver si dos variables están relacionadas."),
+               S.grupo("Color", raw_cols, S.VARIABLES, col, color="#2C8A8A",
+                   descripcion="Una tercera variable para pintar los puntos. Añade información al diagrama sin tener que hacer otro gráfico."))
 
 # --------------------------------------------------------------------------
 with tab_op:
@@ -220,6 +228,7 @@ with tab_op:
                                      color_continuous_scale="Inferno", labels=U.C.LABELS)
         fig.update_layout(height=520, title=f"Mapa velocidad–par · {estad} de {U.label(color_t) if estad != 'nº de muestras' else ''}")
         G.grafico(fig, 'Todos los instantes colocados según su velocidad (X) y su par (Y).', 'Cada celda se colorea con la temperatura media o máxima, o con el nº de muestras.', 'En el mismo punto hay temperaturas muy distintas: el modelo necesita memoria.')
-    S.explicar(S.grupo("Colorear por", C.TARGETS + ["coolant"], S.VARIABLES, color_t), columnas=5)
+    S.explicar(S.grupo("Colorear por", C.TARGETS + ["coolant"], S.VARIABLES, color_t,
+                   descripcion="La temperatura con la que se pinta cada celda del mapa velocidad–par. Sirve para ver que, en un mismo punto de funcionamiento, el motor puede estar frío o caliente."), columnas=5)
     U.nota("En una misma combinación de velocidad y par conviven temperaturas muy distintas: "
            "el punto de operación instantáneo no basta para saber lo caliente que está el motor.")

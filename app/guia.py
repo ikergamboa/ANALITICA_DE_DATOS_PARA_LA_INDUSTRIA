@@ -83,8 +83,8 @@ PAGINAS = {
              "ver cuándo saltaría la alarma con un límite y un margen"),
             ("Margen por modelo", "cuánto margen necesita cada modelo para ir seguro",
              "saber cuánto margen exige cada modelo"),
-            ("Dos coches", "el mismo recorrido con dos modelos distintos",
-             "ver qué gana un fabricante con el mejor modelo"),
+            ("Dos coches", "dos coches iguales en el mismo viaje; solo cambia el modelo que adivina la temperatura",
+             "ver cuántos minutos de potencia se pierden sin necesidad por usar un modelo peor"),
             ("Mapa de operación segura", "minutos hasta la alarma para cada velocidad y par (usa la API)",
              "saber cuánto aguanta el motor en cada punto de trabajo"),
         ]),
@@ -94,12 +94,12 @@ PAGINAS = {
         apartados=[
             ("¿Qué pasaría si…?", "elige un punto de trabajo y mira cómo se calentaría",
              "simular un uso concreto del motor"),
-            ("Subir un CSV", "estima una sesión completa desde un fichero",
-             "probar el modelo con tus propios datos"),
+            ("Subir un CSV", "manda a la API un viaje entero: uno real, uno sintético (con o sin temperaturas) o uno tuyo",
+             "comprobar si acierta (viaje real) o ver qué haría en situaciones nuevas (viajes sintéticos)"),
             ("Tiempo real", "motor, coche y cuadro de mandos alimentados por la API",
              "ver el sensor virtual funcionando en directo"),
-            ("Documentación de la API", "los endpoints y cómo llamarlos",
-             "usar la API desde fuera de la app"),
+            ("Documentación de la API", "el manual de la API: sus 5 funciones, dónde las usa la app y cómo llamarlas",
+             "usar el sensor virtual desde otro programa (por ejemplo, el de un coche)"),
         ]),
     "paginas/conclusiones.py": dict(
         etapa="Cierre", titulo="Conclusiones", icono=":material/flag:", tipo="secciones",
@@ -193,6 +193,7 @@ def grafico(fig, muestra: str, como: str, dice: str, vertical: bool = False, des
     titulo = fig.layout.title.text
     if titulo:
         titulo_grafico(titulo)
-    fig.update_layout(title_text=None, margin=dict(t=55))  # sin título dentro, sobra el hueco superior
+    # sin título dentro sobra el hueco superior; se respeta un margen mayor si la figura lo pide (p. ej., leyenda arriba)
+    fig.update_layout(title_text=None, margin=dict(t=max(55, fig.layout.margin.t or 0)))
     leer(muestra, como, dice, vertical=vertical, separar=not titulo)
     (destino or st).plotly_chart(fig, **{"width": "stretch", **kwargs})

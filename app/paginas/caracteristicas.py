@@ -54,8 +54,10 @@ with tab_ewma:
         fig.update_xaxes(title_text="minutos"); fig.update_yaxes(title_text="°C", secondary_y=True)
         G.grafico(fig, 'La señal tal cual (gris), su media móvil (azul) y la temperatura (cobre).', 'El título compara la correlación de la señal instantánea con la de su media móvil.', 'La media móvil se parece mucho más a la temperatura: así se le da memoria al modelo.')
 
-    S.explicar(S.grupo("Señal", BASE, S.VARIABLES, var),
-               S.grupo("Temperatura a comparar", C.TARGETS, S.TEMPERATURAS, obj, color=U.COPPER))
+    S.explicar(S.grupo("Señal", BASE, S.VARIABLES, var,
+                   descripcion="La medida del motor (tensión, corriente, velocidad…) a la que le calculamos la media móvil. La eliges para ver si su «memoria» explica la temperatura mejor que su valor en ese instante."),
+               S.grupo("Temperatura a comparar", C.TARGETS, S.TEMPERATURAS, obj, color=U.COPPER,
+                   descripcion="La zona del motor cuya temperatura queremos explicar. La eliges para ver con qué ventana de tiempo se relaciona mejor la señal con esa zona."))
     st.markdown("##### ¿Qué ventana explica mejor cada temperatura?")
     st.caption("Correlación entre la EWMA de la señal elegida y cada temperatura, para ventanas de 1 a 120 min "
                "(todas las sesiones, calculada por sesión). El máximo indica la escala de tiempo térmica de cada zona.")
@@ -114,7 +116,8 @@ with tab_rel:
                      hover_data=["|Pearson|"])
         fig.update_layout(height=max(380, topk * 22), yaxis_title="", title=f"Variables más informativas para {U.label(obj)}")
         G.grafico(fig, 'Las variables que más información dan sobre la temperatura elegida.', 'Barra larga = más informativa; cobre = media móvil, azul = valor instantáneo.', 'Las medias móviles ocupan los primeros puestos.')
-    S.explicar(S.grupo("Temperatura", C.TARGETS, S.TEMPERATURAS, obj, color=U.COPPER))
+    S.explicar(S.grupo("Temperatura", C.TARGETS, S.TEMPERATURAS, obj, color=U.COPPER,
+                   descripcion="La zona del motor para la que buscamos las variables más útiles. Cada zona se calienta a su ritmo, así que las variables que más ayudan cambian de una a otra."))
     imp = U.load_csv_artifact("importancia_permutacion.csv")
     if imp is not None:
         st.markdown("##### Importancia por permutación del modelo final (calculada en el notebook)")
@@ -154,24 +157,28 @@ with tab_pca:
                              marker_color=[U.COPPER if i < ncomp else "#D5CDBE" for i in range(40)]))
         fig.add_trace(go.Scatter(x=k, y=cum[:40], name="acumulada", line=dict(color=U.INK, width=2)), secondary_y=True)
         fig.update_layout(height=340, title="Varianza explicada", xaxis_title="componente")
-        G.grafico(fig, 'Cuánta información recoge cada componente principal (barras) y el total acumulado (línea).', 'Las barras en cobre son las componentes que has elegido con el control.', 'Con pocas componentes se recoge la mayor parte de la variación de los datos.')
+        G.grafico(fig, 'Cuánta información recoge cada componente principal (barras) y el total acumulado (línea).', 'Las barras en cobre son los componentes que has elegido con el control.', 'Con pocas componentes se recoge la mayor parte de la variación de los datos.')
     c3, c4 = st.columns(2)
     with c3:
         fig = px.scatter(x=proj[:, 0], y=proj[:, 1], color=smp[color].values if color else None, opacity=0.5,
                          color_continuous_scale="Inferno",
                          labels={"x": "PC1", "y": "PC2", **({"color": U.label(color)} if color else {})})
-        fig.update_traces(marker=dict(size=3)); fig.update_layout(height=420, title="Proyección en las dos primeras componentes")
-        G.grafico(fig, 'Todos los datos proyectados sobre las dos primeras componentes.', 'Cada punto es un instante; el color es la variable elegida, si eliges una.', 'Si los colores forman zonas, esas componentes llevan información de esa variable.')
+        fig.update_traces(marker=dict(size=3)); fig.update_layout(height=420, title="Proyección en los dos primeros componentes")
+        G.grafico(fig, 'Todos los datos proyectados sobre los dos primeros componentes.', 'Cada punto es un instante; el color es la variable elegida, si eliges una.', 'Si los colores forman zonas, esos componentes llevan información de esa variable.')
         S.explicar(S.grupo("Colorear la proyección por", C.TARGETS + ["motor_speed", "coolant"], S.VARIABLES,
-                           color), columnas=2)
+                           color, descripcion="Una variable con la que pintar los puntos de la PCA. Sirve para ver si "
+                           "los dos primeros componentes separan los instantes según esa variable (por ejemplo, motor frío o caliente)."),
+                   columnas=2)
     with c4:
-        pc = st.radio("Cargas de la componente", ["PC1", "PC2", "PC3"], horizontal=True)
+        hueco = st.container()  # el gráfico va arriba, alineado con el de la izquierda; el selector, debajo
+        pc = st.radio("Cargas del componente", ["PC1", "PC2", "PC3"], horizontal=True)
         j = int(pc[-1]) - 1
         load = pd.Series(pca.components_[j], index=cols)
         top = load.reindex(load.abs().sort_values(ascending=False).index).head(12)
         fig = px.bar(x=top.values[::-1], y=top.index[::-1], orientation="h", labels={"x": "carga", "y": ""})
         fig.update_traces(marker_color=U.BLUE); fig.update_layout(height=420, title=f"Variables que más pesan en {pc}")
-        G.grafico(fig, 'Qué variables originales forman la componente elegida.', 'Barra larga, positiva o negativa = la variable pesa mucho en esa componente.', 'Ayuda a interpretar qué «resume» cada componente.')
+        with hueco:
+            G.grafico(fig, 'Qué variables originales forman el componente elegido.', 'Barra larga, positiva o negativa = la variable pesa mucho en ese componente.', 'Ayuda a interpretar qué «resume» cada componente.')
     res = U.load_results()
     if res and res.get("reduccion"):
         red = pd.DataFrame(res["reduccion"])
@@ -180,6 +187,6 @@ with tab_pca:
                       color="Método", markers=True, color_discrete_sequence=[U.COPPER, U.BLUE], log_y=True)
         fig.add_hline(y=C.OBJETIVO_MINIMO_MSE, line_dash="dash", annotation_text="objetivo mínimo")
         fig.update_layout(height=350, yaxis_title="MSE en validación (K², log)")
-        G.grafico(fig, 'El error en validación al quedarse con menos variables o componentes (notebook).', 'Más abajo = mejor; la línea discontinua es el objetivo mínimo.', 'Con PCA hacen falta muchas componentes; quedarse con las 35 variables más importantes funciona igual de bien.')
-        U.nota("Pocas componentes explican casi toda la varianza de las <b>entradas</b>, pero no necesariamente la "
+        G.grafico(fig, 'El error en validación al quedarse con menos variables o componentes (notebook).', 'Más abajo = mejor; la línea discontinua es el objetivo mínimo.', 'Con PCA hacen falta muchos componentes; quedarse con las 35 variables más importantes funciona igual de bien.')
+        U.nota("Pocos componentes explican casi toda la varianza de las <b>entradas</b>, pero no necesariamente la "
                "información que importa para las <b>temperaturas</b>: compara esta curva con la de varianza explicada.")

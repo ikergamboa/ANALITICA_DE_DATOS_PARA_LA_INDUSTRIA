@@ -117,7 +117,7 @@ OBJETIVOS = [
      "si", [("paginas/caracteristicas.py", "Características › Relevancia"),
             ("paginas/exploracion.py", "Exploración › Correlaciones")]),
     (3, "Comparar modelos, de sencillos a complejos", f"{fmt(mse_lineal)} → {fmt(mf['MSE (K²)'])} K²",
-     "De la regresión lineal al ensemble de 5 redes, pasando por Ridge, PCA, Random Forest, LightGBM y una red.",
+     "De la regresión lineal al ensemble de 5 redes, pasando por Ridge, PCA, Random Forest, LightGBM y una red neuronal.",
      "si", [("paginas/entrenamiento.py", "Entrenar y comparar"), ("paginas/evaluacion.py", "Evaluación › Seis modelos")]),
     (4, "Evaluar en sesiones no usadas en el entrenamiento",
      " · ".join(str(x) for x in res["test_profiles"]),

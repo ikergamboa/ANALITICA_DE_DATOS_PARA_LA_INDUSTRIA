@@ -3,6 +3,8 @@
 - banco_html  : el banco de pruebas de la Universidad de Paderborn (de dónde salen los datos).
 - coche_html  : un coche eléctrico con el motor, el inversor y la refrigeración a la vista.
 - cuadro_html : el cuadro de mandos que vería el conductor.
+- carrera_html: dos coches con distinto sensor virtual recorriendo la misma sesión.
+- portada_html: esquema del problema y la solución (página de inicio).
 
 Todas se dibujan con los datos de un instante (velocidad, par, corrientes, temperaturas)
 y se muestran con st.markdown(..., unsafe_allow_html=True). Las animaciones (giro, flujo,
