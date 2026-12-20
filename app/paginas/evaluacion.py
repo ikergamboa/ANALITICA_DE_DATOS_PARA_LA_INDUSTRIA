@@ -30,10 +30,10 @@ mf = res["metricas_final"]
 # --------------------------------------------------------------------------
 st.subheader(f"Modelo final: {final}")
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("MSE medio", f"{mf['Media']['MSE (K²)']:.2f} K²",
+k1.metric("MSE medio", f"{mf['Media']['MSE (K²)']:.2f} K²".replace(".", ","),
           delta=f"{mf['Media']['MSE (K²)'] - C.OBJETIVO_MINIMO_MSE:+.2f} vs objetivo mínimo", delta_color="inverse")
-k2.metric("Error típico (RMSE)", f"{mf['Media']['RMSE (K)']:.2f} °C")
-k3.metric("Error máximo", f"{mf['Media']['Error máx. (K)']:.1f} K",
+k2.metric("Error típico (RMSE)", f"{mf['Media']['RMSE (K)']:.2f} °C".replace(".", ","))
+k3.metric("Error máximo", f"{mf['Media']['Error máx. (K)']:.1f} K".replace(".", ","),
           delta=f"{mf['Media']['Error máx. (K)'] - C.OBJETIVO_MAX_ERR:+.1f} vs 10 K", delta_color="inverse")
 k4.metric("Parámetros", f"{int(res['modelo_final_parametros']):,}".replace(",", "."))
 with st.expander("Métricas por zona del motor"):
@@ -41,8 +41,9 @@ with st.expander("Métricas por zona del motor"):
 
 # --------------------------------------------------------------------------
 st.subheader("¿Por qué estas métricas?")
-m1, m2, m3 = st.columns(3)
-for col, (titulo, texto, color) in zip((m1, m2, m3), [
+# Los tres recuadros van en una sola fila flexible para que siempre midan lo mismo de alto
+cajas = []
+for titulo, texto, color in [
     ("MSE y RMSE · la métrica principal",
      "El MSE eleva el error al cuadrado, así que <b>penaliza mucho más los errores grandes</b>, que son los "
      "peligrosos para el motor. Es además la métrica del benchmark publicado, lo que permite compararnos. "
@@ -53,11 +54,12 @@ for col, (titulo, texto, color) in zip((m1, m2, m3), [
     ("Detección y falsas alarmas · la decisión",
      "En la alarma, no detectar un exceso (falso negativo) puede dañar el motor; una falsa alarma solo quita "
      "potencia un rato. Por eso se exige <b>detectar el 99 % de los excesos</b> y se mide cuánto tiempo se "
-     "limita sin necesidad (página <i>Decisiones</i>).", U.BLUE)]):
-    col.markdown(f"<div style='background:{color}12;border-left:5px solid {color};border-radius:10px;"
-                 f"padding:12px 14px;height:100%'><div style='font-weight:700;color:{color};margin-bottom:6px'>"
-                 f"{titulo}</div><div style='font-size:.88rem;line-height:1.4'>{texto}</div></div>",
-                 unsafe_allow_html=True)
+     "limita sin necesidad (página <i>Decisiones</i>).", U.BLUE)]:
+    cajas.append(f"<div style='flex:1 1 0;min-width:240px;background:{color}12;border-left:5px solid {color};"
+                 f"border-radius:10px;padding:12px 14px'><div style='font-weight:700;color:{color};margin-bottom:6px'>"
+                 f"{titulo}</div><div style='font-size:.88rem;line-height:1.4'>{texto}</div></div>")
+st.markdown(f"<div style='display:flex;gap:16px;align-items:stretch;flex-wrap:wrap'>{''.join(cajas)}</div>",
+            unsafe_allow_html=True)
 
 # --------------------------------------------------------------------------
 st.subheader("Comparativa con lo publicado para este dataset")

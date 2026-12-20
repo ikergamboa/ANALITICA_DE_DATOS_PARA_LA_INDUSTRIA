@@ -29,7 +29,7 @@ c1, c3, c4 = st.columns(3)
 c1.metric("Modelo desplegado", info["modelo"].replace(" (final)", ""),
           help=f"Versión guardada en BentoML: {info['version']}")
 tm = info.get("metricas_test") or {}
-c3.metric("MSE en test", f"{tm.get('mse_medio', float('nan')):.2f} K²")
+c3.metric("MSE en test", f"{tm.get('mse_medio', float('nan')):.2f} K²".replace(".", ","))
 c4.metric("Parámetros", f"{info.get('parametros', 0):,}".replace(",", "."))
 
 tab_sim, tab_csv, tab_rt, tab_doc = st.tabs(
@@ -137,8 +137,8 @@ with tab_sim:
             G.grafico(fig, 'La temperatura que estima la API en las 4 zonas del motor durante el viaje de prueba: parado, trabajando y parado otra vez.', 'La franja de color marca cuándo trabaja el motor; la línea roja punteada es el límite de los imanes. Fíjate en lo que sube cada línea dentro de la franja y en lo que tarda en bajar después.', 'Si ese esfuerzo es seguro, cuánto tiempo aguanta el motor antes de llegar al límite y qué zona se calienta antes (el devanado suele ser la más rápida).')
             pm = np.array(out["pm"])
             k1, k2, k3, k4 = st.columns(4)
-            k1.metric("pm máximo estimado", f"{pm.max():.1f} °C")
-            k2.metric("Devanado máximo", f"{max(out['stator_winding']):.1f} °C")
+            k1.metric("pm máximo estimado", f"{pm.max():.1f} °C".replace(".", ","))
+            k2.metric("Devanado máximo", f"{max(out['stator_winding']):.1f} °C".replace(".", ","))
             sobre = np.flatnonzero(pm >= limite)
             k3.metric("Minutos hasta el límite", f"{(sobre[0] - n_pre) / 120:.0f} min" if len(sobre) else "no se alcanza")
             k4.metric("Respuesta de la API", f"{out['tiempo_ms']:.0f} ms")
@@ -200,7 +200,7 @@ with tab_csv:
         minutos = st.slider("Duración (min)", 10, 60, 30, 5, key=f"{clave}_min")
         sint = viaje_sintetico(escenario, minutos, con_temperaturas)
         sufijo = "_con_temperaturas" if con_temperaturas else ""
-        st.download_button(f"⬇ Descargar viaje sintético ({escenario.lower()})", sint.to_csv(index=False).encode(),
+        st.download_button(f"⬇ Descargar viaje sintético ({escenario.lower()}{', con temperaturas' if con_temperaturas else ''})", sint.to_csv(index=False).encode(),
                            f"viaje_{escenario.lower().replace(' ', '_')}_sintetico{sufijo}.csv", "text/csv",
                            width="stretch", key=f"{clave}_desc")
         with st.expander("Ver cómo es el viaje"):
@@ -559,7 +559,7 @@ with tab_rt:
                                                limite=lim_rt), unsafe_allow_html=True)
             if "Cuadro de mandos" in vistas:
                 cuadro_ph.markdown(V.cuadro_html(lect, est, alarma=alarma, limite=lim_rt), unsafe_allow_html=True)
-            m_t.metric("Tiempo de ensayo", f"{t[-1]:.1f} min")
+            m_t.metric("Tiempo de ensayo", f"{t[-1]:.1f} min".replace(".", ","))
             m_err.metric("Error de los imanes", f"{est['pm'] - med['pm']:+.1f} K")
             m_lat.metric("Latencia por envío", f"{np.mean(lat):.0f} ms")
             m_env.metric("Envíos a la API", f"{len(lat)}")

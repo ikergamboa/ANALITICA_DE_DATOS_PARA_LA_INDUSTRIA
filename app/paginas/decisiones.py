@@ -62,10 +62,10 @@ tab_al, tab_mg, tab_co, tab_ma = st.tabs(["Alarma", "Margen por modelo", "Dos co
 
 with tab_al:
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Excesos detectados (recall)", f"{rec*100:.1f} %")
-    k2.metric("Alarmas acertadas (precisión)", f"{prec*100:.1f} %")
-    k3.metric("Tiempo con falsa alarma", f"{fa:.1f} %", help="% del tiempo en que se reduciría potencia sin necesidad")
-    k4.metric("Minutos de riesgo sin alarma", f"{perdidos:.1f} min")
+    k1.metric("Excesos detectados (recall)", f"{rec*100:.1f} %".replace(".", ","))
+    k2.metric("Alarmas acertadas (precisión)", f"{prec*100:.1f} %".replace(".", ","))
+    k3.metric("Tiempo con falsa alarma", f"{fa:.1f} %".replace(".", ","), help="% del tiempo en que se reduciría potencia sin necesidad")
+    k4.metric("Minutos de riesgo sin alarma", f"{perdidos:.1f} min".replace(".", ","))
 
     # Estructura: 1) la sesión a todo el ancho; 2) debajo, matriz de confusión y ROC lado a lado, con la misma
     # altura y el mismo esquema (título → lectura rápida → gráfico) para que queden alineadas.

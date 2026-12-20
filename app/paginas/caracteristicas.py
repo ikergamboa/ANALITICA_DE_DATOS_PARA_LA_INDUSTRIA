@@ -148,7 +148,7 @@ with tab_pca:
     pca, proj, smp, cols = ajustar_pca()
     cum = np.cumsum(pca.explained_variance_ratio_)
     with c1:
-        st.metric(f"Varianza explicada con {ncomp} componentes", f"{cum[ncomp-1]*100:.2f} %")
+        st.metric(f"Varianza explicada con {ncomp} componentes", f"{cum[ncomp-1]*100:.2f} %".replace(".", ","))
         st.metric("Componentes para el 99 %", int(np.argmax(cum >= 0.99) + 1))
     with c2:
         fig = make_subplots(specs=[[{"secondary_y": True}]])

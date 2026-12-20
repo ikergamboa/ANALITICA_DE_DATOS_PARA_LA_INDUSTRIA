@@ -18,12 +18,12 @@ df = U.load_features()
 res = U.load_results()
 
 c1, c2, c3, c4 = st.columns(4)
-c1.metric("Mediciones (2 Hz)", f"{len(df) * C.DOWNSAMPLE / 1e6:.2f} M")
+c1.metric("Mediciones (2 Hz)", f"{len(df) * C.DOWNSAMPLE / 1e6:.2f} M".replace(".", ","))
 c2.metric("Sesiones de ensayo", df[C.SESSION].nunique())
 c3.metric("Horas registradas", f"{len(df) * C.DOWNSAMPLE / C.SAMPLE_RATE_HZ / 3600:.0f} h")
 if res:
     mt = res["metricas_final"]["Media"]
-    c4.metric("Error del modelo final (MSE)", f"{mt['MSE (K²)']:.2f} K²",
+    c4.metric("Error del modelo final (MSE)", f"{mt['MSE (K²)']:.2f} K²".replace(".", ","),
               delta=f"{mt['MSE (K²)'] - C.OBJETIVO_MINIMO_MSE:+.2f} vs objetivo", delta_color="inverse")
 else:
     c4.metric("Modelo final", "sin entrenar", help="Ejecuta el notebook para generar los resultados.")

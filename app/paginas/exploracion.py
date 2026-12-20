@@ -74,35 +74,73 @@ with tab_ses:
     ses = df.groupby(C.SESSION).agg(muestras=("pm", "size"), pm_max=("pm", "max"),
                                     vel=("motor_speed", "mean")).reset_index()
     ses["horas"] = ses["muestras"] * C.DOWNSAMPLE / C.SAMPLE_RATE_HZ / 3600
-    c1, c2 = st.columns([1, 3])
-    with c1:
-        pid = st.selectbox("Sesión (profile_id)", ses[C.SESSION],
-                           index=int(np.where(ses[C.SESSION] == 20)[0][0]) if 20 in ses[C.SESSION].values else 0,
-                           format_func=lambda p: f"{p} · {ses.set_index(C.SESSION).loc[p, 'horas']:.1f} h")
+    # Controles en una fila y, debajo, el gráfico a todo el ancho de la página
+    c1, c2, c3 = st.columns([1, 2, 2])
+    pid = c1.selectbox("Sesión (profile_id)", ses[C.SESSION],
+                       index=int(np.where(ses[C.SESSION] == 20)[0][0]) if 20 in ses[C.SESSION].values else 0,
+                       format_func=lambda p: f"{p} · {ses.set_index(C.SESSION).loc[p, 'horas']:.1f} h")
+    with c2:
         arriba = S.elegir_varios(st, "Panel superior (entradas)", C.INPUTS, key="ses_arriba")
+    with c3:
         abajo = S.elegir_varios(st, "Panel inferior (temperaturas)", C.TARGETS + ["coolant", "ambient"],
                                 key="ses_abajo")
-        if C.SESSION in df.columns and pid in C.TEST_PROFILES:
-            st.info("Esta sesión está reservada como **test**: ningún modelo la ve al entrenar.")
-    with c2:
-      if not arriba and not abajo:
+    if pid in C.TEST_PROFILES:
+        st.info("Esta sesión está reservada como **test**: ningún modelo la ve al entrenar.")
+    if not arriba and not abajo:
         S.falta("al menos una variable para el panel superior o el inferior")
-      else:
+    else:
         s = df[df[C.SESSION] == pid]
         t = U.session_minutes(len(s))
-        fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.06,
-                            specs=[[{"secondary_y": True}], [{}]])
-        for i, v in enumerate(arriba):
-            fig.add_trace(go.Scatter(x=t, y=s[v], name=U.label(v), line=dict(width=1)),
-                          row=1, col=1, secondary_y=(i % 2 == 1))
-        for v in abajo:
-            fig.add_trace(go.Scatter(x=t, y=s[v], name=U.label(v),
-                                     line=dict(width=2, color=U.COLORES_T.get(v, U.BLUE),
-                                               dash="dot" if v in ("coolant", "ambient") else None)), row=2, col=1)
-        fig.update_layout(height=560, title=f"Sesión {pid}")
-        fig.update_xaxes(title_text="minutos", row=2, col=1, rangeslider=dict(visible=True, thickness=0.05))
-        fig.update_yaxes(title_text="°C", row=2, col=1)
-        G.grafico(fig, 'Arriba, las entradas elegidas; abajo, las temperaturas, el refrigerante y el ambiente.', 'Arrastra la barra de abajo para hacer zoom en un tramo de la sesión.', 'La temperatura sube y baja con retraso respecto a la carga: es la inercia térmica.')
+        # Solo se dibujan los paneles que tienen alguna variable elegida
+        paneles = [("arriba", arriba), ("abajo", abajo)]
+        paneles = [(n, vs) for n, vs in paneles if vs]
+        titulos = {"arriba": "Panel superior · entradas (lo que mide el coche)",
+                   "abajo": "Panel inferior · temperaturas (lo que se quiere estimar), refrigerante y ambiente"}
+        fig = make_subplots(rows=len(paneles), cols=1, shared_xaxes=True, vertical_spacing=0.12,
+                            subplot_titles=[titulos[n] for n, _ in paneles],
+                            specs=[[{"secondary_y": n == "arriba"}] for n, _ in paneles])
+        for fila, (n, vs) in enumerate(paneles, 1):
+            if n == "arriba":
+                # Las entradas tienen unidades muy distintas (rpm, A, V…): las impares van al eje izquierdo y
+                # las pares al derecho, y cada eje dice qué variables lleva
+                izq, der = vs[0::2], vs[1::2]
+                for v in vs:
+                    fig.add_trace(go.Scatter(x=t, y=s[v], name=U.label(v) + (" · eje dcho." if v in der else ""),
+                                             line=dict(width=1), legendgroup="arriba",
+                                             legendgrouptitle_text="Panel superior (entradas)"),
+                                  row=fila, col=1, secondary_y=v in der)
+                def titulo_eje(lista, lado):  # con muchas variables el título no cabe: se remite a la leyenda
+                    return " / ".join(U.label(v) for v in lista) if len(lista) <= 2 else f"eje {lado} (ver leyenda)"
+                fig.update_yaxes(title_text=titulo_eje(izq, "izquierdo"), row=fila, col=1, secondary_y=False)
+                if der:
+                    fig.update_yaxes(title_text=titulo_eje(der, "derecho"), row=fila, col=1,
+                                     secondary_y=True, showgrid=False)
+            else:
+                for v in vs:
+                    fig.add_trace(go.Scatter(x=t, y=s[v], name=U.label(v), legendgroup="abajo",
+                                             legendgrouptitle_text="Panel inferior (temperaturas)",
+                                             line=dict(width=2, color=U.COLORES_T.get(v, {"coolant": U.BLUE, "ambient": "#8F969F"}.get(v)),
+                                                       dash="dot" if v in ("coolant", "ambient") else None)),
+                                  row=fila, col=1)
+                fig.update_yaxes(title_text="°C", row=fila, col=1)
+        # La leyenda va arriba, por encima del título del panel superior (sin taparlo): se reserva margen y se
+        # coloca a una distancia fija en píxeles del borde de la zona de dibujo
+        filas_leyenda = max(len(arriba), len(abajo)) + 1  # +1 por el título de cada grupo
+        m_sup, m_inf = 56 + 20 * filas_leyenda, 60
+        alto = 330 * len(paneles) + 80 + m_sup
+        fig.update_layout(height=alto, title=f"Sesión {pid} a lo largo del tiempo",
+                          margin=dict(t=m_sup, b=m_inf),
+                          legend=dict(orientation="h", x=0, xanchor="left", yanchor="bottom",
+                                      y=1 + 36 / (alto - m_sup - m_inf), tracegroupgap=24, groupclick="toggleitem"))
+        fig.update_annotations(font_size=13, xanchor="left", x=0)
+        fig.update_xaxes(title_text="minutos desde el inicio de la sesión", row=len(paneles), col=1,
+                         rangeslider=dict(visible=True, thickness=0.05))
+        G.grafico(fig, 'Arriba, las entradas que eliges (lo que mide el coche); abajo, las temperaturas internas, el '
+                       'refrigerante y el ambiente. Los dos paneles comparten el eje de tiempo.',
+                  'Cada panel lleva su título y la leyenda los separa en dos grupos. En el panel superior, si eliges '
+                  'varias entradas, se reparten entre el eje izquierdo y el derecho (indicado en la leyenda) porque '
+                  'tienen unidades distintas. Arrastra la barra de abajo para hacer zoom en un tramo.',
+                  'La temperatura sube y baja con retraso respecto a la carga: es la inercia térmica.')
     S.explicar(S.grupo("Panel superior (entradas)", C.INPUTS, S.VARIABLES, arriba,
                        descripcion="Las medidas que llegan del coche (tensiones, corrientes, velocidad, par…): las "
                        "entradas del modelo. Las eliges para ver cómo cambian a lo largo de la sesión."),
@@ -133,7 +171,7 @@ with tab_dist:
     if vista in (None, "Distribuciones") and var is None:
         S.falta("una variable")
     elif vista in (None, "Distribuciones"):
-        d = df[[var, C.SESSION, "coolant"]].copy()
+        d = df[list(dict.fromkeys([var, C.SESSION, "coolant"]))].copy()  # sin repetir columnas si var es el refrigerante
         if grupo == "Entrenamiento vs test":
             d["grupo"] = np.where(d[C.SESSION].isin(C.TEST_PROFILES), "test", "entrenamiento")
         elif grupo == "Por rango de refrigerante":

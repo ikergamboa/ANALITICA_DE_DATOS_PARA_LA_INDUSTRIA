@@ -18,16 +18,19 @@ proyecto_motor/
 ├── README.md                      ← este fichero
 ├── requirements.txt               ← dependencias
 ├── data/                          ← ver data/LEEME.md (qué hay en cada fichero)
-│   ├── measures_v2.csv            ← dataset original (incluido; origen en Kaggle, ver abajo)
-│   ├── processed/                 ← lo genera el notebook (parquet para que la app cargue rápido)
+│   ├── LEEME.md                   ← explicación de la carpeta de datos
+│   ├── measures_v2.csv            ← dataset original (no está en GitHub: descargar de Kaggle, ver abajo)
+│   ├── processed/                 ← lo genera el notebook o preparar_datos.py (parquet para que la app cargue rápido)
 │   └── ejemplos/                  ← viajes sintéticos de ejemplo para subir en «Sensor en vivo»
 ├── motortemp/                     ← código común (lo usan notebook, Streamlit y BentoML)
 │   ├── config.py                  ← variables, ventanas, partición, objetivos y benchmark
 │   ├── features.py                ← limpieza, variables derivadas, EWMA (lote y streaming), métricas
 │   └── models.py                  ← catálogo de modelos, ensemble, tamaño del modelo
 ├── notebooks/
-│   └── 01_documentacion_y_modelado.ipynb   ← documentación técnica (ejecutado, con resultados)
+│   ├── 01_documentacion_y_modelado.ipynb   ← documentación técnica (ejecutado, con resultados)
+│   └── 01_documentacion_y_modelado.html    ← el mismo notebook en HTML, para leerlo en el navegador sin Jupyter
 ├── artifacts/                     ← modelo final, resultados y predicciones (los genera el notebook)
+│                                     y la tabla de tensiones/corrientes de los viajes sintéticos (la crea la app)
 ├── preparar_datos.py              ← genera data/processed/ sin reejecutar el notebook
 ├── service.py                     ← servicio BentoML
 ├── guardar_modelo_bentoml.py      ← registra el modelo en el almacén de BentoML
@@ -70,6 +73,10 @@ proyecto_motor/
 ```
 
 El `.zip` de Kaggle puede traer otros ficheros (por ejemplo, una versión antigua del dataset): solo hace falta `measures_v2.csv`.
+
+## Leer la documentación sin instalar nada
+
+El notebook (`notebooks/01_documentacion_y_modelado.ipynb`) se entrega **ya ejecutado**, con todos sus resultados y gráficos. Además, en la misma carpeta está **`notebooks/01_documentacion_y_modelado.html`**: es una copia exacta del notebook exportada a HTML, que se abre con doble clic en cualquier navegador **sin necesidad de Python ni Jupyter**. Sirve para leer toda la documentación técnica de inmediato, sin montar el entorno. Su contenido es el mismo que el del `.ipynb`; si se modifica el notebook, hay que volver a generarlo (ver la opción B del paso 1).
 
 ## Cómo ejecutar el proyecto (paso a paso)
 
@@ -146,6 +153,12 @@ cd ..
 ```
 
 También se puede abrir `notebooks/01_documentacion_y_modelado.ipynb` con Jupyter o VS Code (eligiendo el Python del entorno `.venv`) y pulsar *Ejecutar todo*.
+
+Si se reejecuta o se cambia el notebook, conviene regenerar también su copia en HTML para que coincidan (desde la carpeta raíz):
+
+```bash
+jupyter nbconvert --to html notebooks/01_documentacion_y_modelado.ipynb
+```
 
 ### Paso 2 · Arrancar la API del modelo (terminal 1)
 

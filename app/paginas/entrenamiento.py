@@ -179,10 +179,10 @@ mejor = res["MSE (K²)"].idxmin()
 st.subheader("Resultados en las sesiones de test")
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Mejor modelo", mejor)
-k2.metric("MSE medio", f"{res.loc[mejor, 'MSE (K²)']:.2f} K²",
+k2.metric("MSE medio", f"{res.loc[mejor, 'MSE (K²)']:.2f} K²".replace(".", ","),
           delta=f"{res.loc[mejor, 'MSE (K²)'] - C.OBJETIVO_MINIMO_MSE:+.2f} vs objetivo 4,5", delta_color="inverse")
-k3.metric("Error típico", f"{np.sqrt(res.loc[mejor, 'MSE (K²)']):.2f} °C")
-k4.metric("Error máximo", f"{res.loc[mejor, 'Error máx. (K)']:.1f} K",
+k3.metric("Error típico", f"{np.sqrt(res.loc[mejor, 'MSE (K²)']):.2f} °C".replace(".", ","))
+k4.metric("Error máximo", f"{res.loc[mejor, 'Error máx. (K)']:.1f} K".replace(".", ","),
           delta=f"{res.loc[mejor, 'Error máx. (K)'] - C.OBJETIVO_MAX_ERR:+.1f} vs 10 K", delta_color="inverse")
 
 st.dataframe(res.style.format(precision=3).highlight_min(subset=["MSE (K²)", "Error máx. (K)"], color="#E9C9AE"),
